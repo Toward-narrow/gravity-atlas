@@ -109,6 +109,41 @@ function numerical(s,x,y,z){
     assert.ok(P.outline(b).every(([x,z])=>z-P.groundAt(raw,x)>=1));
   });
   const clean=await P.compute(board);
+  // The linear preset changes gravity but leaves all original Δχ values intact.
+  const linked=P.clone(board);
+  linked.linear={a:5,b:2.5};
+  P.linkProperties(linked,'chi');
+  near(P.backgroundKappa(linked),.02);
+  assert.deepEqual(linked.bodies.map(b=>b.rho),[2.5,2.7,2.5,3.6,2.5,2.9]);
+  const paired=await P.compute(JSON.parse(JSON.stringify(linked)));
+  const kernel=P.compile(linked);
+  const factor=linked.field.strength/(4*Math.PI*P.G*1e8*linked.linear.a);
+  for(const [i,p] of paired.profile.entries()){
+    near(p.dt,clean.profile[i].dt);
+    // At the pole the full response follows one vertical gravity derivative.
+    const h=.005,g=d=>kernel.at(p.x,p.y,p.z+d).reduce((a,b)=>a+b,0);
+    near(p.rtp,factor*(g(-2*h)-8*g(-h)+8*g(h)-g(2*h))/(12*h),1e-4);
+  }
+  assert.ok(paired.profile.some((p,i)=>Math.abs(p.g-clean.profile[i].g)>1e-4));
+  linked.bodies[0].rho=3.1;
+  assert.throws(()=>P.validate(linked),/线性约束/);
+  P.linkProperties(linked);
+  near(linked.bodies[0].chi,.1);
+  for(const s of [model(3,'sphere'),P.example(2)]){
+    s.linear={a:-10,b:3};
+    s.bodies[0].enabled=false;
+    P.linkProperties(s);
+    for(const body of s.bodies)near(body.rho,s.linear.a*(body.chi+P.backgroundKappa(s))+s.linear.b);
+    P.validate(s);
+  }
+  linked.linear.a=0;
+  assert.throws(()=>P.linkProperties(linked),/a ≠ 0/);
+  linked.linear.a=100;
+  const beforeError=P.clone(linked.bodies);
+  assert.throws(()=>P.linkProperties(linked,'chi'),/密度超出/);
+  assert.deepEqual(linked.bodies,beforeError);
+  linked.linear.a=.001;
+  assert.throws(()=>P.linkProperties(linked),/磁化率差超出/);
   const noMag=P.clone(board);
   noMag.bodies.forEach(b=>b.chi=0);
   const other=await P.compute(noMag);

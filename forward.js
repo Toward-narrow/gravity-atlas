@@ -8,7 +8,7 @@ const colors=['#2677ba','#d05242','#cd8a31','#755cc5','#399079','#ce689c','#3741
 const section=document.createElement('section');section.id='forwardLab';section.className='forward-lab';
 section.innerHTML=`
 <div class="fw-heading"><div><span class="eyebrow">10 / POTENTIAL FIELD · MODEL STUDIO</span><h1>同一地下模型，<em>重磁正演。</em></h1><p>给每个地质体设置密度和磁化率差，在同一条测线上对照重力异常与总场磁异常。</p></div><div class="fw-entry-links"><a href="body-comparisons.html" class="fw-entry">典型体三分量对比 ↗</a><a href="regular-bodies.html" class="fw-entry">规则体实验与两页图册 ↗</a><a href="forward.html" class="fw-entry" target="_blank">独立工作区 ↗</a></div></div>
-<div class="fw-bar"><div class="fw-segment"><button data-fw-dimension="2">二维剖面</button><button data-fw-dimension="3">三维空间</button></div><button id="fwBoard" class="fw-primary">载入 DAT 六体</button><select id="fwPreset" aria-label="载入示例"><option value="">载入示例…</option><option value="topo-board">topo.dat · 白板六体重磁正演</option><option value="topo-bodies">topo.dat · 正负异常体</option><option value="topo-layers">topo.dat · 陡倾岩性带</option><option value="reference">原 MATLAB 三异常体</option><option value="sphere">球体与低密度空洞</option><option value="blank">空白模型</option></select><button id="fwUndo">↶ 撤销</button><button id="fwRedo">↷ 重做</button><span class="fw-grow"></span><button id="fwImport">打开模型</button><button id="fwSave">保存模型 JSON</button><input id="fwFile" type="file" accept=".json,application/json" hidden></div>
+<div class="fw-bar"><div class="fw-segment"><button data-fw-dimension="2">二维剖面</button><button data-fw-dimension="3">三维空间</button></div><button id="fwBoard" class="fw-primary">载入 DAT 六体</button><select id="fwPreset" aria-label="载入示例"><option value="">载入示例…</option><option value="topo-linear">topo.dat · 线性同源六体</option><option value="topo-board">topo.dat · 白板六体重磁正演</option><option value="topo-bodies">topo.dat · 正负异常体</option><option value="topo-layers">topo.dat · 陡倾岩性带</option><option value="reference">原 MATLAB 三异常体</option><option value="sphere">球体与低密度空洞</option><option value="blank">空白模型</option></select><button id="fwUndo">↶ 撤销</button><button id="fwRedo">↷ 重做</button><span class="fw-grow"></span><button id="fwImport">打开模型</button><button id="fwSave">保存模型 JSON</button><input id="fwFile" type="file" accept=".json,application/json" hidden></div>
 <div class="panel fw-magnetic">
   <div class="fw-fields">
     <label>地质体<select id="fwMagBody"></select></label>
@@ -19,6 +19,22 @@ section.innerHTML=`
     <button id="fwApplyMag" class="fw-primary">应用磁性参数</button>
   </div>
   <p class="fw-hint" id="fwMagNote" role="status"></p>
+  <details class="fw-linear" id="fwLinear">
+    <summary>物性约束 · ρ = aκ + b <span id="fwLinearBadge"></span></summary>
+    <p class="fw-hint">κ 是绝对磁化率，上方输入的 Δχ = κ − κ₀。背景也在这条直线上，因此 Δρ = aΔχ。预填系数仅用于演示。</p>
+    <div class="fw-fields">
+      <label>应用时保留<select id="fwKeep"><option value="chi">磁化率差 Δχ</option><option value="rho">绝对密度 ρ</option></select></label>
+      <label>斜率 a<input id="fwLinearA" type="number" step="any" value="5"></label>
+      <label>截距 b / g·cm⁻³<input id="fwLinearB" type="number" step="any" value="2.5"></label>
+      <button id="fwLink" class="fw-primary">启用线性约束</button>
+      <button id="fwUnlink">解除约束</button>
+    </div>
+    <p class="fw-hint" id="fwLinearNote" role="status"></p>
+    <div class="fw-linear-data"><table aria-label="线性约束下的模型物性">
+      <thead><tr><th>地质体</th><th>κ / SI</th><th>ρ / g·cm⁻³</th><th>Δχ / SI</th><th>Δρ / g·cm⁻³</th></tr></thead>
+      <tbody id="fwLinearRows"></tbody>
+    </table></div>
+  </details>
 </div>
 <button id="fwResultsJump">查看正演结果 ↓</button> <button id="fwTraditionalToggle" class="fw-traditional-entry" aria-expanded="false" aria-controls="fwTraditional">传统二维重力正演 · 量板法 / 多边形截面法 ↗</button>
 <section id="fwTraditional" class="panel fw-traditional" aria-labelledby="fwTraditionalTitle" hidden></section>
@@ -140,7 +156,7 @@ $('fwBackground').closest('label').classList.add('fw-full');$('fwBackground').cl
 function notify(t){$('fwNotice').textContent=t;}
 function num(id){const v=$(id).value.trim();if(!v||!Number.isFinite(Number(v)))throw Error('请填写有效数值：'+id);return Number(v);}
 function remember(){history.push(copy(state));if(history.length>60)history.shift();future=[];}
-function commit(next,message='模型已更新。'){try{P.validate(next);if(P.hasDeformation(next))P.resolvedOutlines(next,true);syncContactBeds(next);remember();state=next;selected=Math.max(0,Math.min(selected,state.bodies.length-1));persist();sync();invalidate();notify(message);return true;}catch(e){notify(e.message);return false;}}
+function commit(next,message='模型已更新。'){try{P.linkProperties(next);P.validate(next);if(P.hasDeformation(next))P.resolvedOutlines(next,true);syncContactBeds(next);remember();state=next;selected=Math.max(0,Math.min(selected,state.bodies.length-1));persist();sync();invalidate();notify(message);return true;}catch(e){notify(e.message);return false;}}
 function persist(){
   try{
     localStorage.setItem('gravity-forward-v1',JSON.stringify(state));
@@ -217,7 +233,51 @@ $('fwApplyAngles').onclick=()=>{
   n.field={...(n.field||P.defaultField),inclination:num('fwCurveI'),declination:num('fwCurveD')};
   if(JSON.stringify(n)!==JSON.stringify(state))commit(n,'磁倾角和磁偏角已更新。');
 };
+function linearText(s){
+  if(!s.linear)return '独立赋值';
+  const {a,b}=s.linear;
+  return '已联动 · ρ = '+a+'κ '+(b<0?'− ':'+ ')+Math.abs(b);
+}
+function syncLinear(){
+  const rule=state.linear,rows=$('fwLinearRows');
+  $('fwLinearBadge').textContent=linearText(state);
+  $('fwLink').textContent=rule?'更新线性约束':'启用线性约束';
+  $('fwUnlink').disabled=!rule;
+  $('fwLinearA').value=rule?.a??5;
+  $('fwLinearB').value=rule?.b??2.5;
+  rows.replaceChildren();
+  rows.closest('table').hidden=!rule;
+  const note=$('fwLinearNote');
+  if(!rule){
+    $('fwKeep').value=state.bodies.some(b=>b.chi===undefined)?'rho':'chi';
+    note.textContent='应用后将换算全部地质体，包括已停用的体。解除约束保留换算值，撤销可回到上一步。';
+    return;
+  }
+  const k0=P.backgroundKappa(state);
+  const fmt=x=>String(+x.toPrecision(8));
+  note.textContent='κ₀ = (ρ₀ − b) / a = '+fmt(k0)+' SI。修改密度或磁化率差并应用，另一项会同步更新。解除约束保留当前数值。';
+  if(k0 < -1e-4 || state.bodies.some(b=>k0+b.chi < -1e-4))
+    note.textContent+=' 推算的绝对磁化率有较大负值，请核对背景和系数。';
+  for(const body of [{name:'背景',rho:state.background,chi:0},...state.bodies]){
+    const row=rows.insertRow();
+    row.insertCell().textContent=body.name;
+    for(const v of [k0+body.chi,body.rho,body.chi,body.rho-state.background])row.insertCell().textContent=fmt(Math.abs(v)<1e-15?0:v);
+  }
+}
+$('fwLink').onclick=()=>{
+  try{
+    const n=copy(state);
+    n.linear={a:num('fwLinearA'),b:num('fwLinearB')};
+    P.linkProperties(n,$('fwKeep').value);
+    if(!commit(n,'所有地质体已按同一组系数联动。'))$('fwLinearNote').textContent=$('fwNotice').textContent;
+  }catch(e){$('fwLinearNote').textContent=e.message;}
+};
+$('fwUnlink').onclick=()=>{
+  const n=copy(state);delete n.linear;
+  commit(n,'已解除线性约束，保留当前物性。');
+};
 function syncMagnetic(){
+  syncLinear();
   const body=state.bodies[selected],field=state.field||P.defaultField;
   const list=$('fwMagBody');
   list.replaceChildren(...state.bodies.map((b,i)=>new Option(b.name,String(i))));
@@ -228,9 +288,10 @@ function syncMagnetic(){
   $('fwCurveI').value=$('fwInclination').value=field.inclination;
   $('fwCurveD').value=$('fwDeclination').value=field.declination;
   const defaults=state.bodies.filter(b=>b.chi===undefined).length;
-  $('fwMagNote').textContent=(state.displayWest?'六体示例按磁化率差 Δχ（SI）赋值，密度差与磁化率差可独立修改。':'')+(defaults?defaults+' 个体使用示例 Δχ = 0.01 SI。':'')+
+  $('fwMagNote').textContent=(state.linear?'密度与磁化率差已联动。':state.displayWest?'六体示例按磁化率差 Δχ（SI）赋值，密度差与磁化率差可独立修改。':'')+(defaults?defaults+' 个体使用示例 Δχ = 0.01 SI。':'')+
     (state.field?'':'地磁场为示例值。')+
-    'Δχ 只作用于所选体，设为 0 可去掉该体磁异常。F、I、D 作用于全模型，I 向下为正，D 由北向东为正。';
+    (state.linear?'Δχ 设为 0 时，该体的重力和磁异常均为零。':'Δχ 只作用于所选体，设为 0 可去掉该体磁异常。')+
+    'F、I、D 作用于全模型，I 向下为正，D 由北向东为正。';
 }
 $('fwMagBody').onchange=()=>{selected=$('fwMagBody').selectedIndex;sync();render();};
 function applyMagnetic(){
@@ -238,6 +299,7 @@ function applyMagnetic(){
     const n=copy(state);
     if(n.bodies[selected])n.bodies[selected].chi=num('fwChi');
     n.field={strength:num('fwStrength'),inclination:num('fwInclination'),declination:num('fwDeclination')};
+    P.linkProperties(n,'chi');
     P.validate(n);
     if(JSON.stringify(n)!==JSON.stringify(state))commit(n,'磁性参数已更新。');
   }catch(e){$('fwMagNote').textContent=e.message;}
@@ -366,6 +428,7 @@ function previewForm(read){
     try{
       const model=read();
       if(!model)return;
+      P.linkProperties(model);
       P.validate(model);
       state=model;
       drawEditor();drawScene();drawSlice();drawMap();
@@ -806,7 +869,7 @@ function drawPropertyPair(){
     }
     c.restore();
   }
-  $('fwPairInfo').textContent=(s.terrain?s.terrain.name+' · ':'')+pts.length+' 站 · '+
+  $('fwPairInfo').textContent=(s.linear?linearText(s)+' · ':'')+(s.terrain?s.terrain.name+' · ':'')+pts.length+' 站 · '+
     (westward(s)?'从大 x 向小 x 读图 · ':'')+'蓝色为负差，红色为正差 · 背景密度 '+s.background+
     ' g/cm³ · '+fieldText(s)+(axis.range?' · 测线有折返或重复 x，模型单独按原始 x 显示。':'');
 }
@@ -1255,13 +1318,17 @@ function showResults(){
 $('fwResultsJump').onclick=showResults;
 $('fwBoard').onclick=()=>{loadTopoCase('board');if(!$('fwAuto').checked)calculate();showResults();};
 function loadTopoCase(kind) {
+  const linear=kind==='linear';
+  if(linear)kind='board';
   cursorIndex=null;
   if(kind==='board'){
     $('fwCurveAxis').value='west';
     $('fwContributions').checked=false;
   }
   sectionView=null;
-  if(commit(T.example(kind),'已载入 topo.dat · '+(kind==='layers'?'陡倾岩性带':kind==='board'?'87 站 · 白板六异常体':'正负异常体')+'。')){
+  const model=linear?linearBoard():T.example(kind);
+  if(linear)$('fwLinear').open=true;
+  if(commit(model,'已载入 topo.dat · '+(linear?'线性同源六体':kind==='layers'?'陡倾岩性带':kind==='board'?'87 站 · 白板六异常体':'正负异常体')+'。')){
     selected=0;curveView=null;
     $('fwSnap').checked=false;
     $('fwTerrainSettings').open=kind==='layers';
@@ -1299,7 +1366,7 @@ $('fwFitMap').onclick=()=>{mapView=null;surfaceView={yaw:-.55,pitch:.65,zoom:1};
 section.querySelectorAll('[data-fw-fullscreen]').forEach(b=>b.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $(b.dataset.fwFullscreen).requestFullscreen();}catch(e){notify('浏览器未允许全屏，可使用独立工作区。');}});document.addEventListener('fullscreenchange',()=>setTimeout(render,60));
 window.addEventListener('keydown',e=>{if((document.body.dataset.atlas&&document.body.dataset.atlas!=='forward')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(e.shiftKey);}if(e.key==='Escape'&&drawing)toggleDraw(false);if(e.key==='Enter'&&drawing){e.preventDefault();finishDraw();}});
 function download(content,name,type='text/plain;charset=utf-8'){const blob=content instanceof Blob?content:new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
-$('fwSave').onclick=()=>download(JSON.stringify({...state,field:state.field||P.defaultField,bodies:state.bodies.map(b=>({...b,chi:P.susceptibility(b)}))},null,2),'gravity-magnetic-model.json','application/json');$('fwImport').onclick=()=>$('fwFile').click();$('fwFile').onchange=async()=>{const file=$('fwFile').files[0];if(!file)return;try{if(file.size>2e6)throw Error('模型 JSON 不能超过 2 MB。');const n=JSON.parse(await file.text());if(commit(n,'模型已导入。')){selected=0;sync();render();}}catch(e){notify('导入失败：'+e.message);}$('fwFile').value='';};
+$('fwSave').onclick=()=>download(JSON.stringify({...state,field:state.field||P.defaultField,bodies:state.bodies.map(b=>({...b,chi:P.susceptibility(b)}))},null,2),'gravity-magnetic-model.json','application/json');$('fwImport').onclick=()=>$('fwFile').click();$('fwFile').onchange=async()=>{const file=$('fwFile').files[0];if(!file)return;try{if(file.size>2e6)throw Error('模型 JSON 不能超过 2 MB。');const n=JSON.parse(await file.text());P.validate(n);if(commit(n,'模型已导入。')){selected=0;sync();render();}}catch(e){notify('导入失败：'+e.message);}$('fwFile').value='';};
 function fieldText(s){
   const f=s.field||P.defaultField;
   return 'F='+f.strength+' nT, I='+f.inclination+'°, D='+f.declination+'°';
@@ -1315,7 +1382,7 @@ for(const button of datButtons){
     download(rows.join('\r\n')+'\r\n',gravity?'grav.dat':key==='rtp'?'mag_rtp.dat':'mag.dat');
   };
 }
-function csv(points){const escape=v=>'"'+String(v).replaceAll('"','""')+'"',s=result.settings,meta='# '+result.method+'; '+fieldText(s)+'; delta_chi_SI='+s.bodies.map(P.susceptibility).join('|')+'; density=g/cm3; output=mGal,nT; z=depth-positive-down; noise_percent='+s.noise+'; seed='+s.seed+(s.reliefDatum===undefined?'':'; relief_datum_z_m='+s.reliefDatum+'; background_g_cm3='+s.background);return '\uFEFF'+meta+'\n'+['x_m','y_m','z_m','distance_m','gz_mGal','clean_gz_mGal',...s.bodies.map(b=>b.name+'_mGal'),...(s.reliefDatum===undefined?[]:['geology_mGal','terrain_mGal']),...(s.terrain||s.stations?['station_elevation_m','surface_z_m']:[]),'dt_nT','clean_dt_nT',...s.bodies.map(b=>b.name+'_nT'),'rtp_nT','clean_rtp_nT',...s.bodies.map(b=>b.name+'_rtp_nT')].map(escape).join(',')+'\n'+points.map(p=>[p.x,p.y,p.z,p.d??'',p.g,p.clean,...p.by,...(p.terrainGz===undefined?[]:[p.geology,p.terrainGz]),...(s.terrain||s.stations?[-p.z,s.terrain?P.groundAt(s.terrain.points,p.x):0]:[]),p.dt,p.cleanDt,...p.magBy,p.rtp,p.cleanRtp,...p.rtpBy].join(',')).join('\n');}
+function csv(points){const escape=v=>'"'+String(v).replaceAll('"','""')+'"',s=result.settings,meta='# '+result.method+'; '+fieldText(s)+(s.linear?'; rho=a*kappa+b; a='+s.linear.a+'; b='+s.linear.b+'; kappa0_SI='+P.backgroundKappa(s)+'; rho0_g_cm3='+s.background:'')+'; delta_chi_SI='+s.bodies.map(P.susceptibility).join('|')+'; density=g/cm3; output=mGal,nT; z=depth-positive-down; noise_percent='+s.noise+'; seed='+s.seed+(s.reliefDatum===undefined?'':'; relief_datum_z_m='+s.reliefDatum+'; background_g_cm3='+s.background);return '\uFEFF'+meta+'\n'+['x_m','y_m','z_m','distance_m','gz_mGal','clean_gz_mGal',...s.bodies.map(b=>b.name+'_mGal'),...(s.reliefDatum===undefined?[]:['geology_mGal','terrain_mGal']),...(s.terrain||s.stations?['station_elevation_m','surface_z_m']:[]),'dt_nT','clean_dt_nT',...s.bodies.map(b=>b.name+'_nT'),'rtp_nT','clean_rtp_nT',...s.bodies.map(b=>b.name+'_rtp_nT')].map(escape).join(',')+'\n'+points.map(p=>[p.x,p.y,p.z,p.d??'',p.g,p.clean,...p.by,...(p.terrainGz===undefined?[]:[p.geology,p.terrainGz]),...(s.terrain||s.stations?[-p.z,s.terrain?P.groundAt(s.terrain.points,p.x):0]:[]),p.dt,p.cleanDt,...p.magBy,p.rtp,p.cleanRtp,...p.rtpBy].join(',')).join('\n');}
 $('fwInvertProfile').onclick=()=>{
   const rows=result.profile.map(p=>[p.d,p.z,p.g-(p.terrainGz??0),p.geology??p.clean,p.dt,p.cleanDt]);
   const transfer={rows,model:result.settings};
@@ -1476,6 +1543,15 @@ try{for(const [dimension,model] of JSON.parse(localStorage.getItem('gravity-forw
 const experiment=new URLSearchParams(location.search);
 const topoCase=experiment.get('topo');if(['board','bodies','layers'].includes(topoCase)){state=T.example(topoCase);$('fwSnap').checked=false;$('fwTerrainSettings').open=topoCase==='layers';}if(experiment.has('experiment')&&window.RegularBodies?.cases.some(c=>c.id===experiment.get('experiment'))){state=window.RegularBodies.model(experiment.get('experiment'),experiment.get('dimension')==='2'?2:3);}
 if(experiment.has('comparison')){try{const n=JSON.parse(localStorage.getItem('gravity-comparison-import'));P.validate(n);state=n;}catch{notify('未找到对比模型，请从对比图册重新打开。');}}
+function linearBoard(){
+  const model=T.example('board');
+  model.linear={a:5,b:2.5};
+  return P.linkProperties(model,'chi');
+}
+if(topoCase==='board'&&experiment.get('linear')==='1'){
+  state=linearBoard();
+  $('fwLinear').open=true;
+}
 sync();render();calculate();
 if(topoCase==='board'&&location.hash==='#fwCurveCard')requestAnimationFrame(showResults);
 return {getState:()=>copy(state),getResult:()=>result,getSceneInfo:()=>({origin:sceneOrigin(),frame:lastSceneCamera?.frame,vectors:lastSceneCamera?.vectors,view:{...view},focused:sceneFocus}),render,calculate,load:n=>commit(copy(n)),select:i=>{selected=i;sync();render();}};

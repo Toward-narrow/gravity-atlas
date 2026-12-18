@@ -140,6 +140,7 @@ function validate(s){
   h.interfaces.forEach(validateTerrain);
  }
  if(!Array.isArray(s.bodies)||s.bodies.length>20)throw Error('最多支持 20 个异常体。');
+ if(s.linear!==undefined)checkLinear(s);
  for(const b of s.bodies){if(!b||!['polygon','box','sphere','ellipsoid','cylinder'].includes(b.kind))throw Error('不支持的异常体类型。');if(typeof b.name!=='string'||b.name.length>80||typeof b.enabled!=='boolean')throw Error('异常体名称或开关无效。');finite(b.rho,0,10,'绝对密度');finite(susceptibility(b),-1,1,'磁化率差 Δχ（SI）');for(const k of ['x','y','z'])finite(b[k],-20000,40000,'中心坐标');for(const k of ['sx','sy','sz'])finite(b[k],1,20000,'尺寸');finite(b.yaw,-360,360,'走向角');if(b.kind==='sphere'&&(b.sx!==b.sy||b.sx!==b.sz))throw Error('球体的三个直径必须相等。');if(b.kind==='polygon')validatePolygon(b.points,b.surfaceContact===true?(s.terrain?.points.length||0)+256:64);const [x0,x1,z0,z1]=bounds(b);const clearance=s.dimension===2&&b.kind==='polygon'&&b.surfaceContact===true?0:1;if((!s.clipGround||s.dimension===3)&&(x0<range.x0-1e-8||x1>range.x1+1e-8||z1>range.y1+1e-8||(!s.terrain&&z0<clearance)))throw Error('地质体须在模型范围内，顶面须满足最小埋深 '+clearance+' m。');if(s.terrain&&!s.clipGround&&!belowTerrain(outline(b),s.terrain.points,clearance))throw Error('「'+b.name+'」须全体位于局部地表下方，最浅埋深 '+clearance+' m。');if(s.dimension===3){const c=(x0+x1)/2,ax=Math.max(c-x0,x1-c),ay=b.sy/2,r=b.yaw*Math.PI/180,ex=Math.abs(Math.cos(r))*ax+Math.abs(Math.sin(r))*ay,ey=Math.abs(Math.sin(r))*ax+Math.abs(Math.cos(r))*ay;if(c-ex<0||c+ex>s.domain.width||b.y-ey<0||b.y+ey>s.domain.north)throw Error('旋转后的三维异常体超出水平模型范围，请缩小尺寸或移动位置。');}}
  return s;
 }
@@ -192,6 +193,44 @@ function matlabModel(s){
 // u·B_anom in nT. F Δχ/(4π) absorbs μ0 and the field unit conversion.
 const defaultField=Object.freeze({strength:50000,inclination:60,declination:0});
 const susceptibility=b=>b.chi===undefined ? .01:b.chi;
+// Absolute susceptibility is κ0 + chi. The background shares the same line.
+function backgroundKappa(s){
+  const {a,b}=s.linear||{};
+  if(!Number.isFinite(a)||a===0||!Number.isFinite(b))throw Error('请填写有限的 a、b，双向换算要求 a ≠ 0。');
+  const k=(s.background-b)/a;
+  if(!Number.isFinite(k))throw Error('背景磁化率超出数值范围，请调整 a、b。');
+  return k;
+}
+function checkLinear(s){
+  backgroundKappa(s);
+  for(const body of s.bodies){
+    if(!Number.isFinite(body?.chi)||!Number.isFinite(body.rho)||
+       Math.abs(body.rho-s.background-s.linear.a*body.chi)>1e-10)
+      throw Error('模型物性与线性约束不一致，请检查密度和磁化率差。');
+  }
+}
+// Called on a draft only. Keep the original SI values on geometry-only edits.
+function linkProperties(s,keep='rho'){
+  if(s.linear===undefined)return s;
+  backgroundKappa(s);
+  const {a}=s.linear;
+  const updates=s.bodies.map(body=>{
+    let {chi,rho}=body;
+    if(keep==='chi'){
+      chi=susceptibility(body);
+      rho=+(s.background+a*chi).toPrecision(15);
+    }else if(chi===undefined||Math.abs(rho-s.background-a*chi)>1e-13){
+      chi=+((rho-s.background)/a).toPrecision(15);
+    }
+    if(!Number.isFinite(rho)||rho<0||rho>10)
+      throw Error(body.name+'的密度超出 0 至 10 g/cm³，请调整斜率或磁化率差。');
+    if(!Number.isFinite(chi)||Math.abs(chi)>1)
+      throw Error(body.name+'的磁化率差超出 −1 至 1 SI，请调整斜率或密度。');
+    return {chi,rho};
+  });
+  updates.forEach((values,i)=>Object.assign(s.bodies[i],values));
+  return s;
+}
 function fieldDirection(field=defaultField){
   const i=field.inclination*Math.PI/180,d=field.declination*Math.PI/180;
   const clean=v=>Math.abs(v)<1e-15?0:v;
@@ -356,5 +395,5 @@ async function compute(s,progress=()=>{},cancelled=()=>false){const start=Date.n
  progress(1);return {map,profile,cells:model.cells,elapsed:Date.now()-start,settings:clone(s),method:s.dimension===2?(s.method==='legacy'?'MATLAB 兼容 · 单位走向厚度点核':'无限走向二维 · 多边形边界积分'):'有限三维 · 棱柱 / 球体解析核'};
 }
 async function computeVector(s,progress=()=>{},cancelled=()=>false){const model=compile(s),map=[],profile=[],stations=profileStations(s),total=(s.dimension===3?s.nx*s.ny:0)+stations.length;if(model.cells*total>12000000)throw Error('三分量模型超出计算限额，请降低精度或网格数。');let done=0;const sample=(x,y,z=-s.obsHeight)=>{const by=model.vectorAt(x,y,z),v=[0,0,0];for(const a of by)for(let k=0;k<3;k++)v[k]+=a[k];return {x,y,z,gx:v[0],gy:v[1],gz:v[2]};};for(let j=0;j<(s.dimension===3?s.ny:0);j++){for(let i=0;i<s.nx;i++){const o=s.observation||{xMin:0,xMax:s.domain.width,yMin:0,yMax:s.domain.north};map.push(sample(o.xMin+i*(o.xMax-o.xMin)/(s.nx-1),o.yMin+j*(o.yMax-o.yMin)/(s.ny-1)));}done+=s.nx;if(cancelled())throw Error('计算已取消');progress(done/total);await new Promise(r=>setTimeout(r,0));}for(let i=0;i<stations.length;i++){const {x,y,z}=stations[i];profile.push(sample(x,y,z));if(i%30===0){if(cancelled())throw Error('计算已取消');progress((done+i)/total);await new Promise(r=>setTimeout(r,0));}}progress(1);return {settings:clone(s),cells:model.cells,map,profile,units:'mGal',noiseApplied:false};}
-return {G,defaultField,fieldDirection,susceptibility,example,clone,area,inside,outline,bounds,validate,validatePolygon,polygonGz,prismGz,prismGravity,polygonGravity,compile,compute,computeVector,validateTerrain,validateCoordinates,sectionRange,groundAt,profileStations,resolvedOutlines,hasDeformation,matlabModel};
+return {G,defaultField,fieldDirection,susceptibility,backgroundKappa,linkProperties,example,clone,area,inside,outline,bounds,validate,validatePolygon,polygonGz,prismGz,prismGravity,polygonGravity,compile,compute,computeVector,validateTerrain,validateCoordinates,sectionRange,groundAt,profileStations,resolvedOutlines,hasDeformation,matlabModel};
 });
