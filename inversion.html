@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>重磁反演 · 引力场</title>
+  <script>
+    const legacy = location.hash.startsWith('#forward=');
+    location.replace('index.html' + (legacy ? '#inversion=' + location.hash.slice('#forward='.length) : '#inversion'));
+  </script>
+</head>
+<body><a href="index.html#inversion">打开引力场 · 重磁反演</a></body>
+</html>

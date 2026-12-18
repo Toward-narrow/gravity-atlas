@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'),P=require('./forward-physics.js'),C=require('./regular-bodies-cases.js');
+let checks=0;function check(v,msg){assert.ok(v,msg);checks++;}
+(async()=>{for(const c of C.cases)for(const d of [2,3]){P.validate(C.model(c.id,d));checks++;}const m=C.model('sphere',3);check(m.background===0,'zero background accepted');assert.throws(()=>P.validate({...m,background:-.01}));checks++;
+const vertical=C.model('vertical-cylinder',2);check(P.outline({...vertical.bodies[0],kind:'cylinder'}).length===4,'central vertical-cylinder section is a rectangle');
+const a=P.compile(C.model('sphere',2)).at(2000,1000,0)[0],b=P.compile(C.model('horizontal-cylinder',2)).at(2000,1000,0)[0];check(Math.abs(a-b)<1e-12,'equal circle sections have equal 2D anomalies');check(Math.abs(a*10/10.48396592392718-1)<.002,'64-gon converges to infinite cylinder');
+const q=P.compile(C.model('vertical-cylinder',3)).at(2000,1000,0)[0]*10,exact=2*Math.PI*P.G*1000*(240+Math.hypot(80,60)-Math.hypot(320,60))*1e6;check(Math.abs(q/exact-1)<.01,'finite cylinder within 1 percent of independent axial integral');
+const s=C.validation();s.profile.n=11;const r=await P.compute(s);check(r.map[0].x===1800&&r.map[0].y===800,'independent observation window lower bounds');check(r.map.at(-1).x===2200&&r.map.at(-1).y===1200,'observation window upper bounds');check(Math.abs(Math.max(...r.profile.map(p=>p.g))*10-3.4946553079757265)<1e-10,'sphere reference peak');
+console.log(JSON.stringify({checks,vertical_cylinder_error_percent:Math.abs(q/exact-1)*100,passed:true}));})().catch(e=>{console.error(e);process.exitCode=1;});

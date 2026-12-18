@@ -14,7 +14,7 @@ if nargin<3, outdir=pwd; end
 assert(model.version==1 && ismember(model.dimension,[2 3]),'Unsupported model.');
 G=6.67430e-11; nb=numel(model.bodies); src=cell(nb,1);
 for ib=1:nb
- b=model.bodies(ib); q=struct('b',b,'rho',(b.rho-model.background)*1000,'boxes',zeros(0,6),'points',[],'legacy',[]);
+ b=body_at(model.bodies,ib); q=struct('b',b,'rho',(b.rho-model.background)*1000,'boxes',zeros(0,6),'points',[],'legacy',[]);
  if ~b.enabled, src{ib}=q; continue; end
  p=outline(b); q.points=p; q.cx=(min(p(:,1))+max(p(:,1)))/2;
  if model.dimension==3 && ~strcmp(b.kind,'sphere')
@@ -35,21 +35,65 @@ for ib=1:nb
  end
  src{ib}=q;
 end
+hasTerrain=isfield(model,'terrain');customStations=isfield(model,'stations');
+if hasTerrain,terrain=model.terrain.points;end
 if model.dimension==2 && strcmp(model.method,'legacy')
- h=model.cell;[X,Z]=meshgrid(h/2:h:model.domain.width,h/2:h:model.domain.depth);owner=zeros(size(X));
+ h=model.cell;x0=0;z0=0;
+ if isfield(model.domain,'xMin'),x0=model.domain.xMin;end
+ if hasTerrain,z0=min(terrain(:,2));end
+ [X,Z]=meshgrid(x0+h/2:h:x0+model.domain.width,z0+h/2:h:model.domain.depth);
+ if hasTerrain
+  clampedX=min(max(X,terrain(1,1)),terrain(end,1));
+  underSurface=Z>interp1(terrain(:,1),terrain(:,2),clampedX,'linear');
+  underSurface=underSurface & X<x0+model.domain.width & Z<model.domain.depth;
+ else
+  underSurface=true(size(X));
+ end
+ owner=zeros(size(X));
  for ib=1:nb
-  if model.bodies(ib).enabled,p=src{ib}.points;owner(inpolygon(X,Z,p(:,1),p(:,2)))=ib;end
+  if src{ib}.b.enabled,p=src{ib}.points;owner(underSurface & inpolygon(X,Z,p(:,1),p(:,2)))=ib;end
  end
  for ib=1:nb,src{ib}.legacy=[X(owner==ib) Z(owner==ib)];end
 end
-p=model.profile;t=linspace(0,1,p.n)';xp=p.x1+t*(p.x2-p.x1);yp=p.y1+t*(p.y2-p.y1);zp=-model.obsHeight*ones(size(xp));
-by=forward(src,model,xp,yp,zp,G);clean=sum(by,2);gz=addnoise(clean,model,0);
-output=struct('profile',[xp yp zp t*hypot(p.x2-p.x1,p.y2-p.y1) gz clean by],'model',model,'map',[]);
+p=model.profile;
+if customStations
+  stations=model.stations;xp=stations(:,1);yp=p.y1*ones(size(xp));zp=stations(:,2)-model.obsHeight;
+  distance=[0;cumsum(abs(diff(xp)))];
+elseif hasTerrain
+  assert(model.dimension==2,'Terrain profiles require a 2-D model.');
+  xp=terrain(:,1);yp=p.y1*ones(size(xp));zp=terrain(:,2)-model.obsHeight;
+  distance=xp-xp(1);
+else
+  t=linspace(0,1,p.n)';xp=p.x1+t*(p.x2-p.x1);yp=p.y1+t*(p.y2-p.y1);
+  zp=-model.obsHeight*ones(size(xp));distance=t*hypot(p.x2-p.x1,p.y2-p.y1);
+end
+by=forward(src,model,xp,yp,zp,G);
+if isfield(model,'sourceBodyCount')
+  count=model.sourceBodyCount;grouped=zeros(numel(xp),count);
+  for ib=1:nb,i=src{ib}.b.sourceIndex;grouped(:,i)=grouped(:,i)+by(:,ib);end
+  by=grouped;
+else
+  count=nb;
+end
+geology=sum(by,2);clean=geology;
+hasRelief=isfield(model,'reliefDatum');
+if hasRelief
+ t=model.terrain.points;ref=model.reliefDatum;
+ boundary=[t;t(end,1) ref;t(1,1) ref];
+ relief=zeros(size(clean));
+ for j=1:numel(xp)
+  relief(j)=polygon_gz(boundary,model.background*1000,xp(j),zp(j),G,true);
+ end
+ clean=geology+relief;
+end
+gz=addnoise(clean,model,0);
+output=struct('profile',[xp yp zp distance gz clean by],'model',model,'map',[]);
 header={'x_m','y_m','z_m','distance_m','gz_mGal','clean_gz_mGal'};
-for ib=1:nb,header{end+1}=sprintf('body%d_mGal',ib);end
+for ib=1:count,header{end+1}=sprintf('body%d_mGal',ib);end
 % Browser noise indices place the grid before the profile.
 if model.dimension==3
- [XX,YY]=meshgrid(linspace(0,model.domain.width,model.nx),linspace(0,model.domain.north,model.ny));
+ if isfield(model,'observation'),o=model.observation;mapX=linspace(o.xMin,o.xMax,model.nx);mapY=linspace(o.yMin,o.yMax,model.ny);else,mapX=linspace(0,model.domain.width,model.nx);mapY=linspace(0,model.domain.north,model.ny);end
+ [XX,YY]=meshgrid(mapX,mapY);
  % Transpose before vectorising: matches the browser's x-fastest row order.
  X=reshape(XX',[],1);Y=reshape(YY',[],1);Z=-model.obsHeight*ones(size(X));
  mapby=forward(src,model,X,Y,Z,G);mapclean=sum(mapby,2);mapgz=addnoise(mapclean,model,0);
@@ -58,13 +102,27 @@ if model.dimension==3
  mapheader=[{'x_m','y_m','z_m','gz_mGal','clean_gz_mGal'},header(7:end)];
  writetable(array2table(output.map,'VariableNames',mapheader),fullfile(outdir,'gravity_grid_3d.csv'));
 end
-writetable(array2table(output.profile,'VariableNames',header),fullfile(outdir,'gravity_profile.csv'));
+if hasRelief
+ output.profile=[output.profile geology relief];
+ header=[header {'geology_mGal','terrain_mGal'}];
+end
+csvProfile=output.profile;
+if hasTerrain||customStations
+  if hasTerrain
+    surveySurface=interp1(terrain(:,1),terrain(:,2),min(max(xp,terrain(1,1)),terrain(end,1)),'linear');
+  else
+    surveySurface=zeros(size(xp));
+  end
+  csvProfile=[csvProfile -zp surveySurface];
+  header=[header {'station_elevation_m','surface_z_m'}];
+end
+writetable(array2table(csvProfile,'VariableNames',header),fullfile(outdir,'gravity_profile.csv'));
 if ~preview,return;end
 fig=figure('Color','w','Name','Potential Field / Gravity Forward Studio','Position',[80 60 1400 900],'ToolBar','figure');
 if model.dimension==3
  ax=subplot(2,2,1);hold(ax,'on');
  for ib=1:nb
-  b=model.bodies(ib);if ~b.enabled,continue;end
+  b=src{ib}.b;if ~b.enabled,continue;end
   color=densitycolor(b.rho-model.background);
   if strcmp(b.kind,'sphere') || strcmp(b.kind,'ellipsoid')
    [U,V,W]=sphere(24);[U,V]=rotatexy(b.x+b.sx/2*U,b.y+b.sy/2*V,b.yaw,b.x,b.y);
@@ -82,19 +140,44 @@ if model.dimension==3
   end
  end
  plot3(ax,xp,yp,zp,'r-','LineWidth',2);set(ax,'ZDir','reverse');axis(ax,'equal');grid(ax,'on');xlabel(ax,'x east / m');ylabel(ax,'y north / m');zlabel(ax,'Depth z / m');view(ax,[-35 25]);title(ax,'3-D density model: rotate with mouse');
- axmap=subplot(2,2,2);imagesc(axmap,linspace(0,model.domain.width,model.nx),linspace(0,model.domain.north,model.ny),reshape(mapgz,model.nx,model.ny)');axis(axmap,'xy');axis(axmap,'equal');axis(axmap,'tight');hold(axmap,'on');plot(axmap,xp,yp,'r--');colorbar(axmap);xlabel(axmap,'x / m');ylabel(axmap,'y / m');title(axmap,'Downward g_z / mGal');colormap(axmap,diverging());
+ axmap=subplot(2,2,2);imagesc(axmap,mapX,mapY,reshape(mapgz,model.nx,model.ny)');axis(axmap,'xy');axis(axmap,'equal');axis(axmap,'tight');hold(axmap,'on');plot(axmap,xp,yp,'r--');colorbar(axmap);xlabel(axmap,'x / m');ylabel(axmap,'y / m');title(axmap,'Downward g_z / mGal');colormap(axmap,diverging());
  axcurve=subplot(2,2,3);axmodel=subplot(2,2,4);
 else
  axcurve=subplot(2,1,1);axmodel=subplot(2,1,2);
 end
 if model.dimension==2,curveX=output.profile(:,1);else,curveX=output.profile(:,4);end
-hold(axcurve,'on');if nb>0,plot(axcurve,curveX,output.profile(:,7:end),'--','LineWidth',1);end;plot(axcurve,curveX,output.profile(:,5),'r-','LineWidth',2);yline(axcurve,0,'k:');grid(axcurve,'on');xlabel(axcurve,'Distance along profile / m');ylabel(axcurve,'g_z / mGal');title(axcurve,'Forward response: red total, dashed individual bodies');
-[Xs,Zs]=meshgrid(linspace(0,model.domain.width,200),linspace(0,model.domain.depth,100));sliceY=model.domain.north/2;
-rhos=slicerho(model,Xs,sliceY,Zs);im=imagesc(axmodel,Xs(1,:),Zs(:,1),rhos);set(axmodel,'YDir','reverse');xlabel(axmodel,'x / m');ylabel(axmodel,'Depth z / m');title(axmodel,'Absolute density / g cm^{-3}');colorbar(axmodel);colormap(axmodel,diverging());caxis(axmodel,[model.background-1 model.background+1]);
+hold(axcurve,'on');if count>0,plot(axcurve,curveX,output.profile(:,7:end),'--','LineWidth',1);end;plot(axcurve,curveX,output.profile(:,5),'r-','LineWidth',2);yline(axcurve,0,'k:');grid(axcurve,'on');xlabel(axcurve,'Distance along profile / m');ylabel(axcurve,'g_z / mGal');title(axcurve,'Forward response: red total, dashed individual bodies');
+xLeft=0;if isfield(model.domain,'xMin'),xLeft=model.domain.xMin;end
+xRight=xLeft+model.domain.width;zTop=0;
+if hasTerrain||customStations
+  zTop=min([0;zp]);if hasTerrain,zTop=min([zTop;terrain(:,2)]);end
+  zTop=zTop-0.05*(model.domain.depth-zTop);
+end
+[Xs,Zs]=meshgrid(linspace(xLeft,xRight,200),linspace(zTop,model.domain.depth,100));sliceY=model.domain.north/2;
+rhos=slicerho(model,Xs,sliceY,Zs);
+if hasTerrain
+  clampedX=min(max(Xs(1,:),terrain(1,1)),terrain(end,1));
+  surface=interp1(terrain(:,1),terrain(:,2),clampedX,'linear');
+  rhos(Zs<surface)=NaN;
+end
+im=imagesc(axmodel,Xs(1,:),Zs(:,1),rhos);set(axmodel,'YDir','reverse');xlabel(axmodel,'x / m');ylabel(axmodel,'Depth z / m');title(axmodel,'Absolute density / g cm^{-3}');colorbar(axmodel);colormap(axmodel,diverging());caxis(axmodel,[model.background-1 model.background+1]);
+if hasTerrain
+  set(im,'AlphaData',isfinite(rhos));hold(axmodel,'on');
+  plot(axmodel,terrain(:,1),terrain(:,2),'-','Color',[.24 .33 .26],'LineWidth',1.2);
+end
+if hasTerrain||customStations
+  hold(axmodel,'on');plot(axmodel,xp,zp,'.','Color',[.13 .24 .29],'MarkerSize',8);
+  xlim(axmodel,[min([xLeft;xp]) max([xRight;xp])]);ylim(axmodel,[zTop max([model.domain.depth;zp])]);
+  xlabel(axcurve,'Horizontal coordinate x / m');
+  plot(axcurve,curveX,gz,'r.','MarkerSize',8);
+end
 if model.dimension==3
  uicontrol(fig,'Style','slider','Units','normalized','Position',[.58 .015 .30 .025],'Min',0,'Max',model.domain.north,'Value',sliceY,'Callback',@(h,~)updateslice(h,model,Xs,Zs,im,axmodel));
 end
 rotate3d(fig,'on');
+end
+function body=body_at(bodies,index)
+if iscell(bodies),body=bodies{index};else,body=bodies(index);end
 end
 function by=forward(src,m,x,y,z,G)
 by=zeros(numel(x),numel(src));
@@ -125,12 +208,13 @@ end
 function v=safelog(a,b,c,r)
 v=zeros(size(a));pos=a>=0;v(pos)=log(r(pos)+a(pos));v(pos & (r+a==0))=0;neg=a<0;q=b.^2+c.^2;normal=neg&q~=0;v(normal)=log(q(normal)./(r(normal)-a(normal)));special=neg&q==0;v(special)=-log(-2*a(special));
 end
-function gz=polygon_gz(p,rho,x,z,G)
+function gz=polygon_gz(p,rho,x,z,G,oriented)
 s=0;ar=sum(p(:,1).*p([2:end 1],2)-p([2:end 1],1).*p(:,2))/2;
 for i=1:size(p,1)
  a=p(i,:)-[x z];b=p(mod(i,size(p,1))+1,:)-[x z];d=b-a;L=hypot(d(1),d(2));if abs(d(1))<1e-14,continue;end
  t=dot(a,d)/L;h=abs(a(1)*d(2)-a(2)*d(1))/L;s=s-d(1)*(primitive(t+L,h)-primitive(t,h))/L;
 end
+if nargin>5 && oriented,ar=1;end
 gz=G*1e5*rho*s*sign(ar);
 end
 function v=primitive(u,h)
@@ -138,7 +222,7 @@ if h<1e-12,if u==0,v=0;else,v=u*log(u*u)-2*u;end;else,v=u*log(u*u+h*h)-2*u+2*h*a
 end
 function p=outline(b)
 if strcmp(b.kind,'polygon'),p=b.points;
-elseif strcmp(b.kind,'box'),p=[b.x-b.sx/2 b.z-b.sz/2;b.x+b.sx/2 b.z-b.sz/2;b.x+b.sx/2 b.z+b.sz/2;b.x-b.sx/2 b.z+b.sz/2];
+elseif strcmp(b.kind,'box') || strcmp(b.kind,'cylinder'),p=[b.x-b.sx/2 b.z-b.sz/2;b.x+b.sx/2 b.z-b.sz/2;b.x+b.sx/2 b.z+b.sz/2;b.x-b.sx/2 b.z+b.sz/2];
 else,a=(0:63)'*2*pi/64;p=[b.x+b.sx/2*cos(a) b.z+b.sz/2*sin(a)];end
 end
 function [u,v]=rotatexy(x,y,angle,cx,cy)
@@ -150,7 +234,7 @@ end
 function rho=slicerho(m,X,y,Z)
 rho=m.background*ones(size(X));
 for ib=1:numel(m.bodies)
- b=m.bodies(ib);if ~b.enabled,continue;end
+ b=body_at(m.bodies,ib);if ~b.enabled,continue;end
  p=outline(b);cx=(min(p(:,1))+max(p(:,1)))/2;
  if m.dimension==2,hit=inpolygon(X,Z,p(:,1),p(:,2));
  else
