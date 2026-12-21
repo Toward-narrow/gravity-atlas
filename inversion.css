@@ -54,7 +54,7 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
 .inversion-lab .directions legend { padding: 0 0 5px; }
 .inversion-lab .status { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 .inversion-lab .status:empty { display: none; }
-.inversion-lab .error { color: #ffb3a9; }
+.inversion-lab .error { color: #aa382f; }
 .inversion-lab .comparison {
   display: grid;
   grid-template-columns: minmax(0, 2.4fr) minmax(285px, 1fr);
@@ -90,8 +90,8 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
   padding: 6px 9px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #0b1621;
-  color: #bed1dc;
+  background: var(--lab-bg);
+  color: var(--lab-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -105,7 +105,7 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
   flex: 0 0 21px;
   height: 21px;
   border-radius: 50%;
-  background: #21473f;
+  background: var(--lab-tint);
   color: var(--mint);
   font: 11px Consolas, monospace;
 }
@@ -113,15 +113,15 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
 .inversion-lab .step select { width: auto; padding: 4px 7px; }
 .inversion-lab .pickers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 7px 0; }
 .inversion-lab .pickers button { text-align: left; min-width: 0; padding: 5px 7px; }
-.inversion-lab .pickers button[aria-pressed="true"] { border-color: #72b9a8; background: #21473f; color: var(--mint); }
+.inversion-lab .pickers button[aria-pressed="true"] { border-color: #72b9a8; background: var(--lab-tint); color: var(--mint); }
 .inversion-lab .pickers strong { display: block; font-size: 12px; font-variant-numeric: tabular-nums; }
 .inversion-lab .ratio { color: var(--mint); font-size: 13px; font-weight: 600; margin-bottom: 5px; }
 .inversion-lab .nomogram-legend { display: flex; justify-content: center; gap: 16px; font-size: 11px; margin: 4px 0; }
 .inversion-lab .nomogram-legend span:nth-child(1) { color: var(--mint); }
 .inversion-lab .nomogram-legend span:nth-child(2) { color: var(--gold); }
-.inversion-lab .nomogram-legend span:nth-child(3) { color: #caafe7; }
+.inversion-lab .nomogram-legend span:nth-child(3) { color: #7652a6; }
 .inversion-lab .values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 7px 0; }
-.inversion-lab .values div { padding: 5px 7px; border: 1px solid var(--border); border-radius: 6px; background: #0b1621; }
+.inversion-lab .values div { padding: 5px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--lab-bg); }
 .inversion-lab .values small { color: var(--muted); display: block; font-size: 11px; }
 .inversion-lab .values strong { color: var(--mint); font-size: 14px; font-variant-numeric: tabular-nums; }
 .inversion-lab :is(.model-card, .methods) { margin-top: 16px; }
@@ -142,7 +142,7 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
   gap: 10px;
   margin-bottom: 11px;
 }
-.inversion-lab .model-grid figure { margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: #0b1621; }
+.inversion-lab .model-grid figure { margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--lab-bg); }
 .inversion-lab .model-grid figcaption { margin: 0 3px 5px; font-size: 12px; }
 .inversion-lab .model-grid canvas { height: 238px; cursor: crosshair; }
 .inversion-lab .model-readout {
@@ -151,8 +151,8 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #0b1621;
-  color: #bed1dc;
+  background: var(--lab-bg);
+  color: var(--lab-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -163,7 +163,7 @@ body[data-atlas="inversion"] #theoryBtn { display: none !important; }
 .inversion-lab caption { text-align: left; padding: 5px 0; color: var(--muted); }
 .inversion-lab :is(th, td) { padding: 6px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .inversion-lab :is(th, td):first-child { text-align: left; }
-.inversion-lab .methods summary { cursor: pointer; color: #bed1dc; font-size: 13px; }
+.inversion-lab .methods summary { cursor: pointer; color: var(--lab-ink); font-size: 13px; }
 .inversion-lab .methods p { color: var(--muted); font-size: 12px; margin-top: 8px; overflow-wrap: anywhere; }
 @media (max-width: 1100px) {
   .inversion-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }

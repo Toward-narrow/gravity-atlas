@@ -6,7 +6,7 @@ window.GravityField=(()=>{
  const active=()=>globeLayer,fieldMode=()=>['gravity-field','geoid-field','potato-field','compare-field'].includes(active());
  const panel=document.createElement('section');panel.className='field-panel';panel.hidden=true;
  panel.innerHTML=`<div class="field-heading"><strong id="fieldTitle">全球重力场</strong><span>EIGEN-6C4 · GFZ</span></div><div id="fieldSubtitle"></div><div class="field-ramp"></div><div class="field-ticks"><span id="fieldMin"></span><span id="fieldMid"></span><span id="fieldMax"></span></div><div class="field-reading" id="fieldReading">正在载入场图…</div><label class="field-control" id="fieldExaggerationRow" hidden>形状夸张倍率 <b id="fieldExaggerationValue">×12,000</b><input id="fieldExaggeration" type="range" min="0" max="20000" value="12000" step="500"></label><label class="field-control" id="fieldMixRow" hidden>地形 ← 分界 → 重力扰动 <b id="fieldMixValue">50%</b><input id="fieldMix" type="range" min="10" max="90" value="50" step="1"></label><p id="fieldHover">拖动旋转地球；对照模式可直接拖动地球上的分界线，点击测点查看读数。</p><p class="field-caveat" id="fieldCaveat"></p><a href="https://doi.org/10.5880/icgem.2015.1" target="_blank" rel="noreferrer">GFZ 模型来源 ↗</a>`;
- document.querySelector('.globe-tools').append(panel);
+ document.querySelector('.layer-settings').append(panel);
  const selector=$('globeLayer'),terrainOption=selector.querySelector('[value="terrain"]');
  for(const [value,label] of [['compare-field','地形 ↔ 重力场对照'],['potato-field','波茨坦重力土豆'],['geoid-field','大地水准面场图'],['gravity-field','真实全球重力扰动']])terrainOption.after(new Option(label,value));
  async function unpack(b){const bytes=Uint8Array.from(atob(b),c=>c.charCodeAt(0));return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}

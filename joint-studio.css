@@ -1,0 +1,174 @@
+/* Compact two-dimensional workspace. All layout overrides are local to this view. */
+#jointStudio {display:none}
+body.js-active {overflow:hidden; background:#fff}
+body.js-active>header,body.js-active>main {display:none!important}
+.js-active #jointStudio {
+  --ink:#192f45;--quiet:#607286;--line:#dae2ea;--accent:#007e80;--tint:#e2f4f2;
+  color-scheme:light;display:flex;flex-direction:column;height:100dvh;
+  color:var(--ink);background:white;font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:0;
+}
+#jointStudio [hidden]{display:none!important}
+#jointStudio :is(input,select,button,summary,a){font:inherit;color:inherit;letter-spacing:0}
+#jointStudio :is(button,summary,a),#jointStudio .js-nav strong {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+  border:none;border-radius:5px;background:none;padding:7px 9px;cursor:pointer;text-decoration:none;line-height:18px;
+}
+#jointStudio svg {width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#jointStudio :is(button,a,summary):hover:not(:disabled),#jointStudio button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#jointStudio :disabled{opacity:.42;cursor:default}
+#jointStudio :focus-visible{outline:2px solid #129da8;outline-offset:1px}
+#jointStudio .js-head,.js-body,.js-row,.js-toolbar,.js-strip,.js-foot,.js-nav,.js-right,#jointStudio h3 {display:flex;align-items:center}
+.js-head {height:59px;flex:none;padding:0 20px;gap:32px;border-bottom:1px solid var(--line);z-index:5}
+#jointStudio .js-logo {font-weight:700;font-size:18px;letter-spacing:1px;padding:0;gap:10px}
+#jointStudio .js-logo svg {width:32px;height:32px;background:var(--accent);color:white;padding:4px;border-radius:8px}
+.js-nav {height:100%;gap:8px}
+#jointStudio .js-nav strong {height:100%;border-radius:0;color:var(--accent);border-bottom:3px solid;margin-top:3px;cursor:default}
+.js-right {margin-left:auto;gap:6px}
+#jointStudio summary,#jointStudio #jsRun {background:var(--accent);color:white;padding:8px 15px}
+#jointStudio summary:hover,#jointStudio #jsRun:hover {background:#05696e;color:white}
+.js-right details {position:relative}
+.js-menu {position:absolute;right:0;top:42px;width:185px;border-radius:8px;border:1px solid var(--line);background:white;padding:6px;box-shadow:0 8px 28px #162d471f}
+#jointStudio .js-menu button {display:flex;width:100%;justify-content:flex-start}
+.js-body {align-items:stretch;min-height:0;flex:1;position:relative}
+#jointStudio aside {width:clamp(235px,18.3vw,310px);background:#f8fafc;overflow:auto;scrollbar-width:thin;flex:none}
+.js-left {border-right:1px solid var(--line)}
+.js-side {border-left:1px solid var(--line)}
+.js-block {padding:17px;border-bottom:1px solid var(--line)}
+#jointStudio h3 {font-size:14px;font-weight:650;gap:7px;margin:0 0 12px;color:var(--ink);line-height:22px}
+#jointStudio h3 svg {color:#496881}
+#jointStudio h3 small,#jsKind {color:var(--quiet);font-size:12px;font-weight:400}
+#jsKind {margin-left:auto}
+#jointStudio #jsAdd {margin-left:auto;color:var(--accent);padding:3px;font-size:12px}
+#jointStudio :is(select,input:not([type=checkbox],[type=range])) {min-width:0;width:100%;background:white;border:1px solid #ccd7e2;border-radius:5px;padding:6px 8px;height:33px}
+#jointStudio input:focus {border-color:var(--accent)}
+#jsSurvey {font-weight:600;margin:0 0 9px;overflow-wrap:anywhere}
+.js-columns,.js-item,.js-item span {min-width:0}
+.js-columns {display:flex;justify-content:space-between;font-size:11px;color:var(--quiet);padding:0 3px 6px 30px}
+.js-item {margin:0 -8px;display:flex;align-items:center;border-radius:5px}
+.js-item.current {background:#def1f1;box-shadow:inset 3px 0 var(--accent)}
+#jointStudio .js-item button {height:37px;padding:6px 8px;gap:8px}
+#jointStudio .js-item button:first-child {color:#657c91}
+#jointStudio .js-item button:last-child {flex:1;min-width:0;padding-left:1px}
+.js-item span {overflow:hidden;text-overflow:ellipsis}
+.js-item b {color:white;font-size:11px;line-height:19px;width:20px;flex:none;border-radius:4px}
+.js-item em {margin-left:auto;font:12px Consolas,monospace}
+.js-item.muted button:last-child {opacity:.5}
+.js-row {gap:8px;margin-top:11px;justify-content:space-between}
+#jointStudio .js-row button,#jointStudio #jsTable,#jointStudio #jsInvert {background:white;border:1px solid var(--line);flex:1;font-size:12px}
+#jointStudio :is(#jsTable,#jsInvert,#jsRun){width:100%;margin-top:9px}
+#jointStudio .js-return {margin:12px;color:var(--quiet)}
+#jsInfo,#jsMethod,#jsDensity,#jsEmpty,.js-auto {color:var(--quiet);font-size:12px;line-height:1.8}
+#jsInfo b {float:right;font-weight:500;color:var(--ink)}
+#jsDensity {margin-top:5px}
+.js-auto {display:flex;gap:7px;align-items:center;margin-top:10px}
+#jointStudio input {accent-color:var(--accent);margin:0}
+#jointStudio input[type=range] {width:100%;height:13px;margin:9px 0 3px;cursor:pointer}
+.js-physical label {display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.js-physical label span {width:51%}
+.js-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.js-fields label,.js-physical label {font-size:12px;color:#425870}
+.js-fields label span,.js-physical label span {display:flex;align-items:center;border:1px solid #ccd7e2;background:white;border-radius:5px}
+.js-fields label span {margin-top:4px}
+#jointStudio label span input[type=number] {height:30px;border:0;color:var(--ink);font:13px Consolas,monospace;padding-right:2px}
+#jointStudio input::-webkit-inner-spin-button {display:none}
+#jointStudio label span small {padding:0 7px 0 2px;color:var(--quiet);font-size:11px;white-space:nowrap}
+.js-fields label:nth-child(3):last-child {grid-column:span 2}
+#jointStudio .js-center {flex:1;min-width:0;display:flex;flex-direction:column;margin:0;padding:0}
+.js-toolbar,.js-strip {flex:none;gap:3px;height:46px;padding:0 14px;border-bottom:1px solid var(--line);color:#354e67;white-space:nowrap}
+#jointStudio .js-toolbar button {font-size:12px;padding:6px}
+#jointStudio #jsMode {width:auto;margin-left:auto;font-size:12px;height:29px;padding:3px 6px}
+.js-toolbar i {height:18px;width:1px;background:var(--line);margin:0 5px}
+#jsScale {min-width:40px;text-align:center;font-size:12px}
+#jointStudio #jsLeft,#jointStudio #jsRight {display:none}
+#jsChart {position:relative;min-height:0;flex:1}
+#jsChart canvas {display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;border-radius:0;background:transparent}
+#jointStudio #jsCursor:focus-visible {outline-offset:-2px}
+.js-strip {height:41px;border-top:1px solid var(--line);border-bottom:0;font:13px Consolas,"Microsoft YaHei",monospace;white-space:pre;overflow:auto}
+.js-foot {height:30px;flex:none;font-size:12px;background:#eff4f8;border-top:1px solid var(--line);color:#546980;padding:0 18px;justify-content:space-between;gap:20px;overflow:hidden}
+#jsStatus:before {content:"";display:inline-block;width:7px;height:7px;margin-right:8px;background:#16a184;border-radius:50%}
+#jsStatus.pending:before {background:#da893b}
+#jsToast {position:fixed;bottom:72px;left:50%;transform:translateX(-50%);background:#20384e;color:white;padding:10px 20px;border-radius:6px;z-index:9;pointer-events:none}
+#jsDialog {background:white;color:var(--ink);border:0;border-radius:10px;padding:18px;max-width:94vw;box-shadow:0 10px 60px #102e4033}
+#jsDialog::backdrop {background:#122c4355}
+#jsDialog .js-row {margin:0 0 10px}
+#jsDialog .js-row button {flex:none}
+#jsContent {overflow:auto;max-height:68vh}
+#jsContent table {border-collapse:collapse;font:13px Consolas,monospace;white-space:nowrap}
+#jsContent :is(th,td) {padding:7px 14px;text-align:right;border-bottom:1px solid var(--line)}
+#jsContent th {position:sticky;top:0;background:#f3f6fa}
+#jsContent tbody tr:hover {cursor:pointer;background:var(--tint)}
+@media(max-height:820px){
+  .js-head {height:49px}.js-block {padding:12px 15px}
+  #jointStudio h3 {margin-bottom:7px}
+  #jointStudio .js-item button {height:32px}
+  .js-fields {gap:6px}
+}
+@media(max-width:1100px){
+  #jointStudio #jsRight {display:inline-flex}
+  #jointStudio .js-side {position:absolute;right:0;top:46px;bottom:0;display:none;width:270px;z-index:3;box-shadow:-5px 8px 20px #1525311a}
+  #jointStudio[data-drawer=right] .js-side {display:block}
+  #jsHelp {display:none}
+  .js-head {gap:12px;padding:0 12px}
+}
+@media(max-width:850px){
+  #jointStudio #jsLeft {display:inline-flex}
+  #jointStudio .js-left {position:absolute;left:0;top:46px;bottom:0;display:none;width:260px;z-index:3;box-shadow:5px 8px 20px #1525311a}
+  #jointStudio[data-drawer=left] .js-left {display:block}
+  #jointStudio .js-nav strong {display:none}
+  .js-nav,.js-right {gap:0}
+  .js-toolbar {overflow:auto;padding:0 6px;scrollbar-width:thin}
+}
+@media(max-width:650px){
+  .js-head {height:auto;min-height:48px;flex-wrap:wrap;gap:0;padding:6px 9px}
+  .js-nav {order:3;width:100%;height:32px;justify-content:space-around;font-size:12px}
+  #jointStudio .js-nav strong {display:flex}
+  #jointStudio .js-logo {font-size:15px;gap:5px}
+  #jointStudio .js-logo svg {width:26px;height:26px}
+  #jointStudio .js-right button {font-size:0;gap:0}
+  #jointStudio .js-menu button {font-size:13px}
+  #jointStudio summary {padding:6px 9px;font-size:12px}
+  .js-strip {height:53px;white-space:pre-wrap;font-size:12px;padding:0 5px}
+  #jointStudio .js-toolbar button {padding:5px}
+  #jointStudio #jsRight {order:-1}
+  .js-toolbar i {display:none}
+  #jsToast {width:90%}
+}
+@media(max-height:600px){
+  body.js-active {overflow:auto}
+  .js-active #jointStudio {min-height:630px}
+}
+#jsRead {display:flex;flex-wrap:wrap;gap:2px 22px;white-space:nowrap}
+.js-dat {margin-top:8px;font-size:12px}
+.js-dat>div {display:flex;align-items:center;flex-wrap:wrap}
+#jointStudio .js-dat button {display:block;text-align:left;overflow:hidden;text-overflow:ellipsis;padding:5px 2px;color:var(--accent)}
+#jointStudio .js-dat button:first-child {flex:1}
+#jointStudio .js-dat svg {vertical-align:middle;margin-right:5px}
+.js-dat small:not(:empty) {width:100%;padding:0 0 5px 23px;font-size:11px;color:var(--quiet)}
+#jointStudio #jsResidual {width:100%;background:var(--tint);font-size:12px;color:#086c6d}
+@media(max-width:1100px){
+  #jsRead {column-gap:13px;font-size:12px}
+  .js-strip {height:52px}
+}
+@media(max-width:650px){
+  .js-toolbar {height:auto;min-height:44px;flex-wrap:wrap;justify-content:center;gap:2px;padding:4px}
+  #jointStudio #jsMode {margin-left:2px}
+  #jointStudio #jsLeft,#jointStudio #jsRight {order:-1}
+  #jsRead {column-gap:12px}
+  #jointStudio .js-left,#jointStudio .js-side {top:74px}
+  #jointStudio .js-toolbar button {font-size:12px;gap:3px;padding:5px 6px}
+}
+@media(max-width:530px){
+  .js-toolbar {display:grid;grid-template-columns:repeat(10,1fr);height:74px}
+  #jointStudio :is(#jsLeft,#jsRight,#jsFit) {grid-column:span 2}
+  #jointStudio #jsMode,#jointStudio #jsBase {grid-column:span 3}
+  #jsScale {min-width:32px}
+  #jointStudio #jsFit {order:-1}
+  #jointStudio #jsUndo,#jointStudio #jsRedo {grid-column:span 2;order:-1}
+  #jointStudio #jsBase {grid-column:span 4}
+  .js-strip {height:58px}
+}
+@media(max-width:370px){
+  #jointStudio .js-toolbar button {padding:4px 2px}
+  #jointStudio .js-nav button,#jointStudio .js-nav strong {padding:4px}
+}

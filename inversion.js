@@ -32,14 +32,8 @@
   }
 
   function surface(canvas) {
-    const {width: w, height: h} = canvas.getBoundingClientRect();
+    const {ctx:c,w,h}=LabCanvas(canvas);
     if (!w || !h) return null;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    }
-    const c = canvas.getContext('2d');
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
     c.font = '12px Microsoft YaHei, sans-serif';
     return {c, w, h};
@@ -796,5 +790,5 @@
     }
   }
   window.InversionLab = {activate};
-  if (document.body.dataset.atlas === 'inversion') activate();
+  LabShell.bind('inversion',{enter:activate});
 })();

@@ -111,8 +111,16 @@ function drawGlobeLayer(c,project,R){
 }
 const toolbar=document.createElement('div');toolbar.className='globe-tools';toolbar.innerHTML='<label for="globeLayer">地球图层</label><select id="globeLayer"><option value="none">地理轮廓</option><option value="normal">椭球面正常重力</option><option value="geoid">EGM96 水准面起伏</option><option value="tide">所选时刻直接引潮</option></select><span id="layerLegend">拖动探索全球</span>';
 document.querySelector('.planet-top').after(toolbar);
+const layerSettings=document.createElement('details');
+layerSettings.className='layer-settings';
+layerSettings.innerHTML='<summary>图例与图层设置</summary>';
+toolbar.append(layerSettings);
 $('globeLayer').onchange=e=>{globeLayer=e.target.value;drawGlobe();if(globeLayer==='none')$('layerLegend').textContent='拖动探索全球'};
-window.addEventListener('resize',()=>{drawGeology();drawProfile()});
+function resizeGravity(){drawGlobe();drawVectors();drawChart();drawGeology();drawProfile();}
+LabShell.bind('gravity',{enter:resizeGravity,resize:resizeGravity,leave(){
+  stopPlayback();
+  if(document.body.classList.contains('world-expanded'))$('worldExpand').click();
+}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlayback()});
 upgradeReady=true;selectFactor('height');setState({});
 

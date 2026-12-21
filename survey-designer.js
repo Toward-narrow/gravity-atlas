@@ -4,7 +4,7 @@ window.SurveyDesigner=(()=>{
   const Lab=window.SurveyLab,P=window.SurveyPhysics,$=id=>document.getElementById(id),fmt=(v,n=0)=>v.toLocaleString('zh-CN',{maximumFractionDigits:n});
   const keys=[['svSpacing','spacing'],['svLineSpacing','lineSpacing'],['svLength','length'],['svLines','lines'],['svAngle','angle']];
   let handles=[],layout=null,drag=null,pending=null,raf=0,blocked='',resets=new Map(),revision=0;
-  $('svDesign').innerHTML=`<div class="sv-top"><div><span class="eyebrow">DRAG / MEASURE / SEE</span><h2>拖动测网，马上看到重力场。</h2></div><div class="sv-actions"><select id="svActivePlan" aria-label="选择要拖动的测线方案"></select><button id="svAddPlan" class="sv-secondary">保留副本继续试</button><button id="svResetPlan" class="sv-secondary">还原这组测网</button></div></div>
+  $('svDesign').innerHTML=`<div class="sv-top"><div><span class="eyebrow">DRAG / MEASURE / SEE</span><h2>测网与重力场</h2></div><div class="sv-actions"><select id="svActivePlan" aria-label="选择要拖动的测线方案"></select><button id="svAddPlan" class="sv-secondary">保留副本继续试</button><button id="svResetPlan" class="sv-secondary">还原这组测网</button></div></div>
     <p class="sv-drag-intro">拖中心移动，拖边缘改变覆盖，拖圆弧手柄旋转。下方滑条调整测点疏密与测线数量；布点、场图和费用同步变化。</p>
     <div class="sv-live-grid"><div class="sv-live-pane"><div class="sv-live-title"><h3>当前测线系统</h3><span class="sv-tag" id="svLayoutTag"></span></div><canvas id="svLayout" tabindex="0" aria-label="直接拖动测网。中心手柄移动，长边手柄调整线长，侧边手柄调整线距，圆弧手柄旋转。方向键移动，Shift 加方向键旋转"></canvas><div class="sv-drag-legend"><span><i class="sv-handle-move"></i>移动</span><span><i class="sv-handle-length"></i>线长</span><span><i class="sv-handle-width"></i>线距</span><span><i class="sv-handle-turn"></i>旋转</span><span>白点＝实际测点</span></div></div>
     <div class="sv-live-pane"><div class="sv-live-title"><h3 id="svLiveTitle">当前观测系统重力场图</h3><span class="sv-live-indicator">● 实时联动</span></div><canvas id="svLiveField" aria-label="随测网拖动实时更新的重力平面图，含观测点、比例尺和色标"></canvas><div class="sv-drag-inspect" id="svLiveInspect">灰色为测网外，白点为观测点；500 m 距离尺随图保持有效。</div></div></div>
@@ -29,7 +29,7 @@ window.SurveyDesigner=(()=>{
   }
   function drawLayout(){
     if(document.body.dataset.atlas!=='survey')return;
-    const canvas=$('svLayout'),box=canvas.getBoundingClientRect(),w=Math.max(280,box.width),h=Math.max(280,box.height),d=Math.min(2,devicePixelRatio||1),c=canvas.getContext('2d');canvas.width=w*d;canvas.height=h*d;c.setTransform(d,0,0,d,0,0);
+    const {ctx:c,w,h}=LabCanvas($('svLayout'),{minWidth:280,minHeight:280});
     const s=Math.min(w-92,h-92),left=(w-s)/2,top=(h-s)/2-3,scale=s/2000,X=x=>left+x*scale,Y=y=>top+s-y*scale;
     layout={left,top,size:s,w,h,scale};c.fillStyle='#0c1822';c.fillRect(0,0,w,h);c.fillStyle='#11242c';c.fillRect(left,top,s,s);c.strokeStyle='#719f9d24';c.lineWidth=1;
     for(let n=0;n<=2000;n+=250){c.beginPath();c.moveTo(X(n),Y(0));c.lineTo(X(n),Y(2000));c.moveTo(X(0),Y(n));c.lineTo(X(2000),Y(n));c.stroke();}

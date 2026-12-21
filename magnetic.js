@@ -9,55 +9,17 @@ window.MagneticLab = (() => {
   const section = document.createElement('section');
   section.className = 'magnetic-lab'; section.id = 'magneticLab';
   section.innerHTML = `
-    <div class="mag-heading"><div><span class="eyebrow">08 / THE MAGNETIC TIME MACHINE</span><h1>地球的磁场，<em>也有时间线。</em></h1><p>从今天的两道计算，走进两个世纪。拨动年份，看磁矩变化、北极迁移，再把一处地点的磁场画成年代曲线。</p></div><span class="mag-outline">地磁学 · 北极年代观察</span></div>
+    <h1 class="lab-sr">磁场时光机</h1>
     <div class="mag-hero">
       <article class="panel mag-scene"><div class="mag-scene-top"><b>北极区域 · 迁移特写</b><span class="mag-arctic-tag">N / 北极俯视</span></div><span class="mag-year-ghost" id="magGhost">1980</span><canvas id="magGlobe" tabindex="0" aria-label="北极区域地图，白色十字表示地理北极，发光点表示当前地磁北极，蓝色带箭头的线表示磁力线方向投影。点击轨迹选年份，左右方向键逐年切换"></canvas><div class="mag-scene-bottom"><span class="mag-live"><i class="mag-status-dot"></i><span id="magGlobeStatus">历元模型</span></span><span>实线：历史 · 虚线：预测</span></div><div class="mag-globe-hint">十字：地理北极 90°N · 发光点：地磁北极 · 点击轨迹选年<br>蓝色箭头：磁力线方向的地表投影示意</div></article>
       <article class="panel mag-readings" aria-label="当前年份计算结果"><span class="eyebrow">LIVE / FIRST-DEGREE DIPOLE</span><div class="mag-year-title"><strong id="magYearTitle">1980.0</strong><span id="magSource" class="mag-source-tag"></span></div><div class="mag-moment" id="magMoment"></div><div class="mag-moment-unit">总磁矩 M / × 10²² A·m²</div><div class="mag-pole-row"><div><span>地磁北极 · 地心纬度</span><strong id="magPoleLat"></strong></div><div><span>地磁北极 · 地理经度</span><strong id="magPoleLon"></strong></div></div><div class="mag-small-result"><span>磁轴倾斜</span><b id="magTilt"></b></div><div class="mag-small-result"><span>相对 1980 年总磁矩</span><b id="magDelta"></b></div><div class="mag-coeffs" id="magCoefficients"></div><p class="mag-context" id="magContext"></p></article>
     </div>
     <article class="panel mag-timeline" aria-label="年份控制"><div class="mag-timeline-top"><div class="mag-player"><button id="magPlay" class="mag-primary" aria-pressed="false">▶ 播放时间</button><button id="magPrev" class="quiet" aria-label="前一年">−1 年</button><button id="magNext" class="quiet" aria-label="后一年">+1 年</button><select id="magSpeed" aria-label="时间播放速度"><option value="450">慢速 · 2 年/秒</option><option value="150" selected>常速 · 7 年/秒</option><option value="50">快速 · 20 年/秒</option></select></div><label class="mag-year-input" for="magYear">跳到年份<input id="magYear" type="number" min="1900" max="2100" step="1" value="1980"></label></div><div class="mag-time-rail"><input id="magYearRange" type="range" min="1900" max="2050" step="1" value="1980" aria-label="探索年份"></div><div class="mag-ticks" id="magTicks"></div><div class="mag-quick-years"><button data-mag-year="1900">1900 · 起点</button><button data-mag-year="1980">1980 · 作业 A</button><button data-mag-year="2010">2010 · 作业 B</button><button data-mag-year="2025">2025 · 新历元</button><button data-mag-year="2030">2030 · 预测界线</button><button data-mag-year="2050">2050 · 未来</button></div><div class="mag-timeline-foot"><label>探索到<select id="magEnd"><option value="2030">2030 年</option><option value="2050" selected>2050 年</option><option value="2100">2100 年</option></select></label><label>2030 年后<select id="magScenario"><option value="sv">保持 2025–2030 世变速率</option><option value="trend">延续 2005–2025 平均趋势</option></select></label><span class="mag-data-note">1900–2025 模型/插值 · 2025–2030 官方预测 · 之后为趋势假设</span></div><p id="magNotice" class="mag-notice" role="status"></p></article>
     <div class="mag-analysis"><article class="panel mag-track"><div class="mag-track-head"><div><span class="eyebrow">TRACE / LEAVE A MARK IN TIME</span><h2 id="magTrackTitle">北极的迁移，有迹可循。</h2></div><div class="mag-tabs" role="group" aria-label="轨迹类型"><button data-mag-track="pole" class="active" aria-pressed="true">北极轨迹</button><button data-mag-track="di" aria-pressed="false">D–I 年代图</button><button data-mag-track="moment" aria-pressed="false">磁矩趋势</button></div></div><p class="mag-track-subtitle" id="magTrackSubtitle"></p><div class="mag-observer" id="magObserver" hidden><label>纬度<input id="magLat" type="number" min="-90" max="90" step="0.0001" value="39.9042"></label><label>经度<input id="magLon" type="number" min="-180" max="180" step="0.0001" value="116.4074"></label><label>高/m<input id="magHeight" type="number" min="-1000" max="100000" step="10" value="0"></label><button id="magUsePoint" class="quiet">取重力测点</button><button id="magLondon" class="quiet">伦敦示例</button></div><div id="magLocalReading" class="mag-local-readout" hidden></div><canvas id="magTrack" tabindex="0" aria-label="地磁轨迹图，悬停查看年份，点击轨迹跳到对应年份，方向键逐年切换"></canvas><div class="mag-chart-bottom"><div class="mag-legend"><span><i></i>历史模型</span><span><i class="pred"></i>预测 / 外推</span></div><label class="check"><input id="magPaper" type="checkbox">教材纸张风格</label></div><div id="magInspect" class="mag-chart-inspect" role="status">沿着轨迹移动鼠标，拾起某一年的磁场。</div><div class="mag-task-actions"><button id="magExportSVG" class="quiet">↓ 保存轨迹 SVG</button><button id="magExportPNG" class="quiet">↓ 保存图片 PNG</button><button id="magExportCSV" class="quiet">↓ 导出逐年 CSV</button></div></article>
-      <article class="panel mag-task"><div class="mag-task-title"><span class="eyebrow">TODAY / YOUR ASSIGNMENT</span><span class="mag-source-tag">题目原值</span></div><h2>1980 → 2010，亲手算一次。</h2><p>这里严格使用图片一给出的三项系数。上方时间线使用 IGRF-14，因此 2010 年的数值存在小差别。</p><table class="mag-homework-table"><thead><tr><th>年份</th><th>M / 10²² A·m²</th><th>纬度</th><th>经度</th></tr></thead><tbody id="magHomework"></tbody></table><div class="mag-task-delta" id="magHomeworkDelta"></div><div class="mag-task-actions"><button id="magCopy" class="mag-primary">复制作业推导</button><button id="magTaskDownload" class="quiet">↓ 保存答案</button></div><details><summary>展开公式与代入</summary><div class="mag-formula" id="magTaskFormula"></div></details><p>地磁北极取中心偶极子磁轴在北半球的交点；不同于以磁场竖直定义的磁倾极。本题三个一阶系数可确定前者。</p><p>参考半径 a = 6371.2 km。纬度采用地心纬度，经度东正西负；使用 atan2 正确区分象限。</p></article></div>
+      <article class="panel mag-task"><div class="mag-task-title"><span class="eyebrow">TODAY / YOUR ASSIGNMENT</span><span class="mag-source-tag">题目原值</span></div><h2>1980 与 2010 年对比</h2><p>这里严格使用图片一给出的三项系数。上方时间线使用 IGRF-14，因此 2010 年的数值存在小差别。</p><table class="mag-homework-table"><thead><tr><th>年份</th><th>M / 10²² A·m²</th><th>纬度</th><th>经度</th></tr></thead><tbody id="magHomework"></tbody></table><div class="mag-task-delta" id="magHomeworkDelta"></div><div class="mag-task-actions"><button id="magCopy" class="mag-primary">复制作业推导</button><button id="magTaskDownload" class="quiet">↓ 保存答案</button></div><details><summary>展开公式与代入</summary><div class="mag-formula" id="magTaskFormula"></div></details><p>地磁北极取中心偶极子磁轴在北半球的交点；不同于以磁场竖直定义的磁倾极。本题三个一阶系数可确定前者。</p><p>参考半径 a = 6371.2 km。纬度采用地心纬度，经度东正西负；使用 atan2 正确区分象限。</p></article></div>
     <details class="panel mag-extra"><summary>系数沙盒 · 改动三个数，试试磁轴会怎样转</summary><p>输入任意年份标签和你找到的一阶系数，独立计算磁矩与地磁北极。1900 年之前的历史重建需额外的历史模型；这里不会把现代 IGRF 向过去伪造延伸。</p><div class="mag-custom"><label>年份标签<input id="magCustomYear" type="number" step="1" value="1980"></label><label>g₁⁰ / nT<input id="magG0" type="number" value="-29992"></label><label>g₁¹ / nT<input id="magG1" type="number" value="-1956"></label><label>h₁¹ / nT<input id="magH1" type="number" value="5604"></label><button id="magCalculate" class="mag-primary">计算这组系数</button></div><div class="mag-custom-output" id="magCustomResult" role="status"></div></details>
     <details class="panel mag-extra"><summary>数据来源、预测边界与读图说明</summary><p>IGRF-14 官方系数已随网页保存，可离线使用。1900–2025 每五年一个历元，其他年份在相邻系数间线性插值；2025–2030 使用发布的世变项。2030 年后，两种假设都从 2030 端点连续延伸，虚线代表外推，不能当成已知未来观测。未来上限设置为 2100 年。</p><p>D–I 年代图采用完整 IGRF 球谐展开（最高 13 阶），在所选 WGS-84 大地坐标和椭球高计算当地磁偏角 D、磁倾角 I。弯曲网格是一种展示坐标：D 是角度方向，I 是径向刻度。每个点来自系数计算，没有照抄参考图片中的历史曲线。D 以东偏为正，I 向下为正；当地水平场过弱时，D 不可稳定定义。</p><p>北极轨迹采用北极立体投影，指向符号表示地磁磁轴。磁矩趋势中的量纲为 A·m²。播放到末年自动停止；单步按钮和方向键可逐年探索。参考轮廓沿用 Natural Earth 公共领域数据。上方蓝色磁力线表示一阶偶极子磁场的地表方向投影，箭头指向地磁北极；实际磁场在北极附近还进入地球内部。线条密度不表示磁场强度。</p><div class="mag-source-links"><a href="https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field" target="_blank" rel="noreferrer">NOAA / IAGA 模型 ↗</a><a href="data/igrf14coeffs.txt" target="_blank">本地原始系数 ↗</a><a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles" target="_blank" rel="noreferrer">地磁极定义 ↗</a></div></details>`;
   document.querySelector('main').prepend(section);
-  const nav = document.createElement('nav'); nav.className = 'atlas-nav'; nav.setAttribute('aria-label', '实验室切换');
-  nav.innerHTML = '<button data-atlas-mode="gravity" aria-pressed="false">重力实验</button><button data-atlas-mode="forward" aria-pressed="false">重磁正演</button><button data-atlas-mode="survey" aria-pressed="false">测线设计</button><button data-atlas-mode="magnetic" aria-pressed="true">磁场时光机</button><button data-atlas-mode="inversion" aria-pressed="false">重磁反演</button>';
-  document.querySelector('header').insertBefore(nav, $m('theoryBtn'));
-  function mode(name) {
-    document.body.dataset.atlas = name;
-    const footerText = document.querySelectorAll('main>footer>span');
-    footerText[0].textContent = name === 'magnetic' ? 'IGRF-14 · 磁场与重力实验 · 核心计算离线可用' : 'WGS‑84 + 多因素正演 · 核心计算离线可用';
-    footerText[1].textContent = name === 'magnetic' ? '历史模型与趋势假设 · 2030 年后为非官方外推' : '参考场 + 可选近似模型，不等同于真实全球重力场。';
-    document.querySelectorAll('[data-atlas-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.atlasMode === name)));
-    if (name === 'forward') {
-      footerText[0].textContent = '二维 / 三维重磁正演 · 本地模型工作区';
-      footerText[1].textContent = '同一模型上的重力与磁法正演 · 核心计算离线可用';
-    }
-    if (name === 'survey') {
-      footerText[0].textContent = '三维密度模型 · 预算约束测线设计 · 离线正演';
-      footerText[1].textContent = '合成重力场与采样实验 · 固定 2000 × 2000 × 1000 m';
-    }
-    if (name === 'inversion') {
-      footerText[0].textContent = '二维重磁反演 · 本地剖面工作区';
-      footerText[1].textContent = '切线拐点法与网格反演 · 核心计算离线可用';
-      window.InversionLab?.activate();
-    }
-    if (name === 'magnetic') render(); else {stop(); window.dispatchEvent(new Event('resize'));}
-  }
-  nav.addEventListener('click', e => {
-    const b = e.target.closest('[data-atlas-mode]');
-    if (!b || b.dataset.atlasMode === document.body.dataset.atlas) return;
-    location.hash = b.dataset.atlasMode;
-    window.scrollTo(0, 0);
-  });
-  const routeMode = () => {
-    if (location.hash === '#forward') return 'forward';
-    if (location.hash === '#inversion' || location.hash.startsWith('#inversion=')) return 'inversion';
-    if (location.hash === '#gravity') return 'gravity';
-    if (location.hash === '#survey' || location.hash.startsWith('#sv')) return 'survey';
-    return 'magnetic';
-  };
-  window.addEventListener('hashchange', () => mode(routeMode()));
   function coordinate(v, isLat) {return Math.abs(v).toFixed(2) + '°' + (isLat ? (v < 0 ? 'S' : 'N') : (v < 0 ? 'W' : 'E'));}
   function f(v, n = 2) {return v === null ? '未定义' : v.toFixed(n);}
   function ensureSeries() {
@@ -100,7 +62,7 @@ window.MagneticLab = (() => {
     document.querySelectorAll('[data-mag-year]').forEach(b => b.classList.toggle('active', +b.dataset.magYear === year));
     $m('magObserver').hidden = track !== 'di'; $m('magLocalReading').hidden = track !== 'di';
     document.querySelectorAll('[data-mag-track]').forEach(b => {const on = b.dataset.magTrack === track; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));});
-    $m('magTrackTitle').textContent = {pole: '北极的迁移，有迹可循。', di: '用 D 和 I，画出磁场的年轮。', moment: '磁矩如何改变，一眼看清。'}[track];
+    $m('magTrackTitle').textContent = {pole: '北极的迁移，有迹可循。', di: '地磁场年代曲线', moment: '磁矩如何改变，一眼看清。'}[track];
     $m('magTrackSubtitle').textContent = {pole: '北极立体投影 · 经纬网格 · 悬停读年份，点击轨迹回到那一年。', di: '类似参考图二的曲线网格 · 每年一点 · 位置不同，年代曲线也不同。', moment: '总磁矩的逐年变化 · 实线为历史模型，2025 年后为预测或外推。'}[track];
     const q = p.field;
     $m('magLocalReading').textContent = `D ${q.D === null ? '未定义' : f(q.D) + '°'}　 I ${f(q.I)}°　 F ${f(q.F, 0)} nT`;
@@ -120,10 +82,8 @@ window.MagneticLab = (() => {
     });
   }
   function setupCanvas(id) {
-    const el = $m(id), box = el.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-    el.width = Math.round(box.width * dpr); el.height = Math.round(box.height * dpr);
-    const c = el.getContext('2d'); c.scale(dpr, dpr);
-    return {c, w: box.width, h: box.height};
+    const {ctx:c,w,h}=LabCanvas($m(id));
+    return {c,w,h};
   }
   function drawGlobe() {
     const {c, w, h} = setupCanvas('magGlobe'); if (!w) return;
@@ -360,7 +320,16 @@ window.MagneticLab = (() => {
     } catch (e) {$m('magNotice').textContent = e.message;}
   }
   ['magLat', 'magLon', 'magHeight'].forEach(id => $m(id).onchange = observer);
-  $m('magUsePoint').onclick = () => {$m('magLat').value = state.lat; $m('magLon').value = state.lon; $m('magHeight').value = state.h; observer();};
+  $m('magUsePoint').onclick = async () => {
+    try {
+      await LabShell.load('gravity');
+      const point=window.GravityLab.point();
+      $m('magLat').value=point.lat;
+      $m('magLon').value=point.lon;
+      $m('magHeight').value=point.h;
+      observer();
+    } catch(error){$m('magInspect').textContent=error.message;}
+  };
   $m('magLondon').onclick = () => {$m('magLat').value = 51.5074; $m('magLon').value = -.1278; $m('magHeight').value = 0; observer();};
   const globe=$m('magGlobe');
   function regionNearest(e){const box=globe.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;let best=null,distance=20;for(const p of regionHits){const d=Math.hypot(x-p.x,y-p.y);if(d<distance){best=p;distance=d;}}return best;}
@@ -414,8 +383,6 @@ window.MagneticLab = (() => {
       $m('magCustomResult').textContent = `${values[0]} · M ${f(p.moment / 1e22, 5)} ×10²² A·m² · ${coordinate(p.lat, true)} / ${coordinate(p.lon, false)} · 磁轴倾斜 ${f(p.tilt)}°`;
     } catch (e) {$m('magCustomResult').textContent = e.message;}
   };
-  window.addEventListener('resize', () => {if (document.body.dataset.atlas === 'magnetic') {drawGlobe(); drawTrack();}});
-  // A shared URL can opt into the original gravity laboratory.
-  mode(routeMode());
+  LabShell.bind('magnetic',{enter:render,leave:stop,resize(){drawGlobe();drawTrack();}});
   return {selectYear,getState:()=>({year,end,scenario,track,lat,lon,height,playing,visualYear}),getRegion:()=>({geometry:regionGeometry,hits:regionHits.map(p=>({...p}))}),getHits:()=>hitPoints.map(p=>({...p})),answer,svg};
 })();
