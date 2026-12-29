@@ -88,7 +88,11 @@ window.ForwardProfileModel = (() => {
     }
     const surface = (x) => settings.terrain ? P.groundAt(settings.terrain.points, x) : 0;
     function column(distance) {
-      const {x, y} = position(distance), ground = surface(x);
+      const {x,y}=position(distance);
+      return columnAt(x,y);
+    }
+    function columnAt(x,y) {
+      const ground = surface(x);
       const intervals = sources.flatMap(({value, intervals}) => intervals(x, y).flatMap(([top, bottom]) => {
         if (overwrite) top = Math.max(top, ground);
         return top < bottom ? [{top, bottom, value}] : [];
@@ -102,7 +106,7 @@ window.ForwardProfileModel = (() => {
       method: settings.method,
       stations,
       groundAt: distance => surface(position(distance).x),
-      column
+      column, columnAt
     };
   }
 

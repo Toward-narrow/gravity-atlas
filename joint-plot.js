@@ -26,7 +26,8 @@ window.createJointPlot=function(canvas,overlay,actions){
     const left=small?47:69,right=w-(small?14:28),width=right-left;
     const range=P.sectionRange(model);
     const xs=stations.map(p=>p.x),zs=stations.map(p=>p.z);
-    const min=Math.min(range.x0,...xs),max=Math.max(range.x1,...xs);
+    const aX=Math.min(...xs),bX=Math.max(...xs);
+    const min=Math.min(range.x0,aX),max=Math.max(range.x1,bX);
     const reversed=model.displayWest===true;
     const span=(max-min)/zoom,lo=min+(max-min)*center-span/2,hi=lo+span;
     const X=x=>left+width*(reversed?hi-x:x-lo)/span;
@@ -57,6 +58,17 @@ window.createJointPlot=function(canvas,overlay,actions){
       c.strokeStyle='#d5dfe9';c.lineWidth=1;c.strokeRect(left,top,width,bottom-top);
       c.save();c.beginPath();c.rect(left,top,width,bottom-top);c.clip();
     }
+    function unobserved(top,bottom){
+      for(const [a,b] of [[min,aX],[bX,max]]){
+        if(b<=a)continue;
+        const l=Math.max(left,Math.min(X(a),X(b))),r=Math.min(right,Math.max(X(a),X(b)));
+        if(l>=r)continue;
+        c.fillStyle='#efe2c952';c.fillRect(l,top,r-l,bottom-top);
+        if(r-l>70)text('未布站',(l+r)/2,top+14,'center','#946231');
+        const edge=X(a===min?b:a);
+        c.setLineDash([4,4]);line(edge,top,edge,bottom,'#b48443');c.setLineDash([]);
+      }
+    }
     const tracks=[];
     for(const [k,offset] of [['g',0],[key,block]]){
       const top=offset+chartTop,bottom=offset+block-9;
@@ -72,6 +84,7 @@ window.createJointPlot=function(canvas,overlay,actions){
       const Y=v=>bottom-(v-a+pad)/(b-a+2*pad)*(bottom-top);
       tracks.push({k,Y,top,bottom});
       grid(top,bottom,a-pad,b+pad,Y);
+      unobserved(top,bottom);
       function trace(points){
         c.beginPath();
         points.forEach((p,i)=>i?c.lineTo(X(p.x),Y(p[k])):c.moveTo(X(p.x),Y(p[k])));
@@ -114,7 +127,7 @@ window.createJointPlot=function(canvas,overlay,actions){
     for(const x of axes)text(label(x),X(x),bottom+14,'center');
     text('水平坐标 x / m'+(reversed?'  ←':''),(left+right)/2,h-9,'center','#526880',12);
     grid(top,bottom,zMax-zSpan,zMax,Z);
-    const ground=model.terrain?.points||[[min,0],[max,0]];
+    const ground=window.ForwardTerrain.fillEnds(model.terrain?.points||[[min,0],[max,0]],min,max);
     const path=(points,dx=0,dz=0)=>{
       c.beginPath();
       points.forEach(([x,z],i)=>i?c.lineTo(X(x)+dx,Z(z)+dz):c.moveTo(X(x)+dx,Z(z)+dz));
@@ -123,7 +136,14 @@ window.createJointPlot=function(canvas,overlay,actions){
     earth.addColorStop(0,'#efe6d5dc');earth.addColorStop(1,'#faf6ee8c');
     path(ground);c.lineTo(X(ground.at(-1)[0]),bottom);c.lineTo(X(ground[0][0]),bottom);
     c.closePath();c.fillStyle=earth;c.fill();
-    path(ground);c.lineWidth=1.6;c.strokeStyle='#41576a';c.stroke();
+    unobserved(top,bottom);
+    path(ground);c.lineWidth=1.8;c.strokeStyle='#008474';c.stroke();
+    if(model.stations&&model.terrain){
+      for(const [l,r] of [[min,aX],[bX,max]])if(r>l){
+        path([[l,P.groundAt(ground,l)],...ground.filter(([x])=>x>l&&x<r),[r,P.groundAt(ground,r)]]);
+        c.strokeStyle='#b87324';c.setLineDash([5,4]);c.stroke();c.setLineDash([]);
+      }
+    }
     for(const p of stations)dot(X(p.x),Z(p.z),stations.length>300?1:1.9,'#354f66');
     const hits=[];
     geometry.forEach((parts,i)=>{
@@ -196,6 +216,15 @@ window.createJointPlot=function(canvas,overlay,actions){
     schedule(true);
   }
   function reset(){zoom=1;center=.5;schedule(true);}
+  function focusSurvey(){
+    if(!stations?.length)return;
+    const r=P.sectionRange(model),xs=stations.map(p=>p.x),a=Math.min(...xs),b=Math.max(...xs);
+    const left=Math.min(r.x0,a),right=Math.max(r.x1,b),width=right-left;
+    if(a===b)return;
+    zoom=clamp(width/(b-a),1,32);
+    center=clamp(((a+b)/2-left)/width,.5/zoom,1-.5/zoom);
+    schedule(true);
+  }
   function locate(i){
     if(!result)return;
     index=clamp(i,0,result.profile.length-1);locked=true;
@@ -267,7 +296,7 @@ window.createJointPlot=function(canvas,overlay,actions){
   };
   new ResizeObserver(refresh).observe(canvas);
   return {
-    color,reset,locate,zoom:setZoom,
+    color,reset,focusSurvey,locate,zoom:setZoom,
     unlock(){locked=false;schedule();},
     pin(){locked=!locked;schedule();},
     baseline(){base=base?null:result?.profile;},

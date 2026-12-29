@@ -36,6 +36,27 @@ const raw = Terrain.parsePoints(fs.readFileSync(require('node:path').join(__dirn
 assert.deepEqual(Terrain.parsePoints('\uFEFFx_m,z_m\n46.7,7.5D0\n-20,-30.2 # high ground'),[[-20,-30.2],[46.7,7.5]]);checks++;
 assert.throws(()=>Terrain.parsePoints('3 4\n3 5'),/不能重复/);checks++;
 assert.throws(()=>Terrain.parsePoints('1,,3\n2,4'),/第 1 行/);checks++;
+{
+  const survey=P.example(2);
+  survey.stations=raw.slice().reverse();
+  const before=await P.compute(survey);
+  const plan={...Terrain.planGround(survey),mode:'follow',left:-100,right:2000,offset:12,
+    extra:[[-100,0],[300,100],[1200,-40],[2000,0]]};
+  Terrain.setGround(survey,survey.stations,plan);
+  const saved=JSON.parse(JSON.stringify(survey));
+  assert.deepEqual(saved.stations,raw.slice().reverse());checks++;
+  assert.equal(saved.terrain.points.length,raw.length+3);checks++;
+  assert.deepEqual(Terrain.groundLine(saved.stations,Terrain.planGround(saved)),saved.terrain.points);checks++;
+  for(const [x,z] of raw)near(P.groundAt(saved.terrain.points,x)-z,12,1e-10,'survey clearance');
+  assert.deepEqual((await P.compute(saved)).profile.map(p=>p.g),before.profile.map(p=>p.g));checks++;
+  Terrain.setGround(saved,saved.stations,{...plan,mode:'flat',level:10});
+  assert.deepEqual(saved.terrain.points,[[-100,10],[2000,10]]);checks++;
+  assert.deepEqual(P.profileStations(saved).map(p=>[p.x,p.z]),raw.slice().reverse());checks++;
+  assert.deepEqual(Terrain.groundLine(raw,{...plan,mode:'custom',custom:[[0,2],[500,8]]}),
+    [[-100,2],[0,2],[500,8],[2000,8]]);checks++;
+  assert.throws(()=>Terrain.groundLine(raw,{...plan,right:500}),/包含全部测点/);checks++;
+  assert.throws(()=>Terrain.groundLine([[0,1],[0,2],[100,3]],plan),/不同测点高度/);checks++;
+}
 const custom=Terrain.modelFromPoints([[-20,-30],[15,-4],[60,-70]],'rough.dat');
 custom.bodies=[{...P.example(2).bodies[0],points:[[-16,-5],[59,-5],[59,20],[-16,20]]}];
 assert.throws(()=>P.validate(custom),/局部地表/);checks++;

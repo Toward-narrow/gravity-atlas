@@ -1,6 +1,6 @@
 /* Controls for the survey, surface and event history of the same 2-D model. */
 'use strict';
-window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoint,stopDrawing,resetView}){
+window.mountForwardSection=function(section,{groundEditor,getModel,commit,redraw,plot,editPoint,stopDrawing,resetView}){
   const P=window.ForwardPhysics,T=window.ForwardTerrain,$=id=>document.getElementById(id);
   const card=$('fwEditorCard'),canvas=$('fwEditor');
   const tabs=document.createElement('div');
@@ -39,7 +39,7 @@ window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoi
     <div id="fwCoordinatesPanel" class="fw-section-panel" hidden>
       <div class="fw-view-tools">
         <label>坐标格式<select id="fwCoordinateSign"><option value="z">x, z（向下为正）</option><option value="h">x, 高程（向上为正）</option></select></label>
-        <button id="fwCoordinatesImport">导入坐标</button>
+        <button id="fwCoordinatesImport">导入坐标</button><button id="fwPlanGround">测点与地面</button>
         <input id="fwCoordinatesFile" hidden type="file" accept=".dat,.csv,.txt,text/plain,text/csv">
         <button id="fwGroundFromStations">用测点生成地表并计入引力</button><button id="fwStationsFollow">沿地表布站</button>
         
@@ -113,6 +113,10 @@ window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoi
   blank.id='fwBlankSection';
   blank.textContent='新建空白剖面';
   bar.insertBefore(blank,$('fwUndo'));
+  const groundButton=document.createElement('button');
+  groundButton.className='fw-2d';groundButton.id='fwGroundEditor';groundButton.textContent='测点与地面';
+  bar.insertBefore(groundButton,blank);
+  groundButton.onclick=$('fwPlanGround').onclick=()=>groundEditor.open();
   blank.onclick=()=>{
     stopDrawing();resetView();
     const model=P.example(2);
@@ -157,7 +161,14 @@ window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoi
         if(model.domain.depth<=deepest)model.domain.depth=deepest+1;
         model.terrain={name:'自定义地表',points};
         model.stations=stations;
-      }else model.stations=points;
+      }else{
+        if(model.terrain?.mode==='follow'){
+          const plan=T.planGround(model),[a,b]=T.surveySpan(points);
+          plan.left=Math.min(plan.left,a);plan.right=Math.max(plan.right,b);
+          T.setGround(model,points,plan);
+        }else model.stations=points;
+        delete model.stationName;
+      }
       if(derive)model.reliefDatum=model.reliefDatum??0;
       const ok=commit(model,which==='surface'?'地表已更新，测点位置保持原样。':'测点坐标已更新。');
       if(ok)say('已应用 '+points.length+(which==='surface'?' 个地表节点。':' 个测点。')+(expanded?' 剖面范围已扩展以容纳新地表。':''));
@@ -181,7 +192,9 @@ window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoi
     if(!file)return;
     try{
       if(file.size>2e6)throw Error('坐标文件不能超过 2 MB。');
-      applyCoordinates(readPoints(await file.text(),which),which);
+      const points=readPoints(await file.text(),which);
+      if(which==='stations')groundEditor.open({points,fileName:file.name.slice(0,150)});
+      else applyCoordinates(points,which);
     }catch(error){say(error.message);}
     finally{input.value='';}
   };
@@ -207,11 +220,16 @@ window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoi
   $('fwReliefDatum').onchange=updateRelief;
   $('fwStationsFollow').onclick=()=>{
     const model=P.clone(getModel());
-    if(!model.terrain){
+    if(model.terrain?.mode&&model.stations){
+      const points=model.stations.map(([x])=>[x,P.groundAt(model.terrain.points,x)]);
+      if(model.terrain.mode==='follow')model.terrain.offset=0;
+      model.stations=points;
+      if(commit(model,'已保留各站 x 并按地面布站。'))say('已更新 '+points.length+' 个测点的基准 z，整体上移量保持不变。');
+    }else if(!model.terrain){
       const points=coordinates(model,'stations').map(([x])=>[x,0]);
       applyCoordinates(points,'stations');
     }else{
-      delete model.stations;
+      delete model.stations;delete model.stationName;delete model.terrain.mode;delete model.terrain.offset;
       if(commit(model,'已沿地表节点布站。'))say('已按 '+model.terrain.points.length+' 个地表节点布站。');
     }
   };
@@ -595,7 +613,9 @@ window.mountForwardSection=function(section,{getModel,commit,redraw,plot,editPoi
     const surface=mode==='surface';
     $('fwCoordinatesLabel').textContent=surface?'地表节点（每行一对坐标，'+points.length+' 个）':'测点坐标（每行一对坐标，'+points.length+' 个，保留行序）';
     for(const id of ['fwStationsFollow','fwStationGenerator'])$(id).hidden=surface;
+    $('fwStationsFollow').textContent=model.terrain&&!model.terrain.mode?'按全部地表节点重新布站':'保留各站 x，按地面布站';
     $('fwCoordinatesHint').textContent=surface?'在图中单击加点、拖动改位置、右击删点。地表按 x 连接，修改地表时保留测点。':
+      model.terrain?.mode==='follow'?'贴合模式下地面会跟随基准测点。若需同一 x 有多种高度，请先选择独立地形或水平地面。':
       '在图中加点、拖动或删除。可以为同一 x 配置多个高程，空间设置中的整体上移量会从输入 z 扣除。';
   }
 

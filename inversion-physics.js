@@ -45,20 +45,32 @@ window.InversionPhysics = (() => {
     return {points, channels, bodies, kind};
   }
 
-  function fromPoints(input, kind = 'csv', allowRepeatedDistance = false) {
+  function fromPoints(input, kind = 'csv') {
     if (!Array.isArray(input) || input.length < 9 || input.length > 2001) throw Error('需要 9～2001 个测点。');
     const points = input.slice().sort((a, b) => a.x - b.x).map(p => ({...p, z: p.z ?? 0}));
     if (points.some((p, i) => !Number.isFinite(p.x) || !Number.isFinite(p.z) ||
-      (!allowRepeatedDistance && i && p.x === points[i - 1].x))) {
+      (i && p.x === points[i - 1].x))) {
       throw Error('距离必须为有限、互不重复的数值，深度必须为有限数值。');
     }
     const span = points.at(-1).x - points[0].x;
     if (!Number.isFinite(span) || span <= 0) throw Error('测线长度须为有限正值。');
-    const channels = fields.filter(f => points.every(p => Number.isFinite(p[f])));
-    if (!channels.length) throw Error('请提供至少一列完整的 ΔT 或 g_z 数据。');
+    const channels = fields.filter(f => points.every(p => Number.isFinite(p[f])) && points.some(p=>p[f]!==points[0][f]));
+    if (!channels.length) throw Error('需要至少一列完整且有空间变化的 ΔT 或 g_z 数据。');
     const datum = Math.max(...points.map(p => p.z));
     points.forEach(p => {p.z -= datum;});
     return {points, channels, bodies: [], kind, datum};
+  }
+
+  function projectField(data, field, dx=1, dy=0) {
+    if (!data.channels.includes('mag') || !field) return data;
+    const [east,north,down]=P.fieldDirection(field);
+    const along=(east*dx+north*dy)/Math.hypot(dx,dy);
+    const factor=along**2+down**2;
+    if (!(factor>1e-8)) throw Error('地磁场几乎平行走向，二维磁法灵敏度不足。请调整方向或单独反演重力。');
+    let angle=Math.atan2(down,along)*180/Math.PI;
+    if(angle>90)angle-=180;
+    if(angle< -90)angle+=180;
+    return Object.assign(data,{angle, factor});
   }
 
   function parseCSV(text) {
@@ -68,6 +80,7 @@ window.InversionPhysics = (() => {
     const col = (...names) => names.map(s => headers.indexOf(s)).find(i => i >= 0) ?? -1;
     const columns = {
       x: col('distance_m', 'x_m', 'x'), z: col('z_m'), mag: col('dt_nt', 'delta_t_nt'),
+      surface: col('surface_z_m'), terrain: col('terrain_mgal'), east: col('x_m'), north: col('y_m'),
       grav: col('gz_mgal'), gravRef: col('clean_gz_mgal'), magRef: col('clean_dt_nt')
     };
     if (columns.x < 0 || (columns.mag < 0 && columns.grav < 0)) throw Error('表头需要 x_m（或 distance_m），并至少包含 dt_nT 或 gz_mGal。');
@@ -78,7 +91,24 @@ window.InversionPhysics = (() => {
         return [field, Number(row[j])];
       }));
     });
-    return fromPoints(points, columns.gravRef >= 0 ? 'forward' : 'csv');
+    const reliefRemoved=columns.terrain>=0 && columns.grav>=0;
+    if(reliefRemoved)for(const p of points){
+      p.grav-=p.terrain;
+      if(columns.gravRef>=0)p.gravRef-=p.terrain;
+    }
+    const next=fromPoints(points, columns.gravRef >= 0 ? 'forward' : 'csv');
+    next.reliefRemoved=reliefRemoved;
+    if(columns.surface>=0 && (reliefRemoved||next.points.some(p=>p.surface!==0)))
+      next.surface=next.points.map(p=>[p.x,p.surface]);
+    if(next.channels.includes('mag')&&!text.includes(' nT, I='))next.note='未附地磁方向，请核对剖面内倾角。';
+    const first=next.points[0], last=next.points.at(-1);
+    const dx=columns.east>=0?last.east-first.east:last.x-first.x, dy=columns.north>=0?last.north-first.north:0;
+    if(columns.east>=0 && next.points.some(p=>Math.abs(Math.hypot(p.east-first.east,(p.north??0)-(first.north??0))-(p.x-first.x))>1e-5))
+      throw Error('测线必须为直线且水平距离与坐标一致，场图请在数据处理中导入网格。');
+    const meta=text.match(/F=([-+.\deE]+) nT, I=([-+.\deE]+)°, D=([-+.\deE]+)°/);
+    if(columns.east>=0 && columns.north>=0 && next.points.some(p=>Math.abs((p.east-first.east)*dy-(p.north-first.north)*dx)>1e-5*Math.hypot(dx,dy)))
+      throw Error('斜测线须为直线，不能弯折。');
+    return projectField(next,meta&&{inclination:+meta[2],declination:+meta[3]},dx,dy);
   }
 
   function quadraticProfile(points, halfWindow) {
@@ -202,19 +232,34 @@ window.InversionPhysics = (() => {
     return {h, width, mag, center, predicted, offset};
   }
 
-  function gridFor(data, maxDepth) {
+  function gridFor(data, maxDepth, nx=30, nz=14) {
     const min = data.points[0].x, span = data.points.at(-1).x - min;
-    const nx = 30, nz = 14, dx = span / nx, dz = maxDepth / (nz + .2);
+    const dx = span / nx;
+    // A single horizontal roof at the lowest station excludes shallow hillside
+    // targets. Keep each column below the entire piecewise-linear survey segment.
+    const receivers = data.points.map(p=>[p.x,p.z]);
+    const curves = [receivers];
+    if(data.surface)curves.push(data.surface.map(([x,z])=>[x,z-data.datum]));
+    const roofs = Array.from({length:nx},(_,i)=>{
+      const a=min+i*dx, b=a+dx;
+      return Math.max(...curves.map(curve=>{
+        let lower=Math.max(P.groundAt(curve,a),P.groundAt(curve,b));
+        for(const [x,z] of curve)if(x>=a&&x<=b)lower=Math.max(lower,z);
+        return lower;
+      }));
+    });
+    if(Math.max(...roofs)>=maxDepth)throw Error('网格底界高于部分地表，请增加相对最深测点的网格底深。');
     const cells = Array.from({length: nx * nz}, (_, i) => {
-      const left = min + (i % nx) * dx, top = (Math.floor(i / nx) + .2) * dz;
+      const left = min + (i % nx) * dx, roof=roofs[i%nx];
+      const dz=(maxDepth-roof)/(nz+.2), top=roof+(Math.floor(i/nx)+.2)*dz;
       return {left, right: left + dx, top, bottom: top + dz};
     });
     return {cells, nx, nz, maxDepth};
   }
 
-  function operator(points, grid, field, phase) {
+  function operator(points, grid, field, phase, columns) {
     // Remove the unknown constant datum from both data and sensitivity columns.
-    const n = points.length, cols = grid.cells.map(b => Float64Array.from(points, p => response(p, b, field, phase)));
+    const n = points.length, cols = columns || grid.cells.map(b => Float64Array.from(points, p => response(p, b, field, phase)));
     const norms = cols.map(col => {
       const average = mean(col);
       for (let j = 0; j < n; j++) col[j] -= average;
@@ -243,7 +288,14 @@ window.InversionPhysics = (() => {
     // The maximum absolute row sum of A Aᵀ bounds the squared spectral norm,
     // including symmetric modes that can be missed by an initial power iterate.
     const rowSums = new Float64Array(n);
-    for (let j = 0; j < n; j++) {
+    if (columns) {
+      // |A Aᵀ| <= |A| |A|ᵀ avoids constructing a dense data covariance for maps.
+      for (const col of cols) {
+        let sum = 0;
+        for (let j = 0; j < n; j++) sum += Math.abs(col[j]);
+        for (let j = 0; j < n; j++) rowSums[j] += Math.abs(col[j]) * sum;
+      }
+    } else for (let j = 0; j < n; j++) {
       for (let i = 0; i <= j; i++) {
         let value = 0;
         for (const col of cols) value += col[i] * col[j];
@@ -269,12 +321,13 @@ window.InversionPhysics = (() => {
   }
 
   // Accelerated proximal gradient solves smooth L2, IRLS subproblems and group Lasso.
-  function solve(ops, grid, {start, weight, smooth, ridge, group = 0, iterations}) {
+  function* steps(ops, grid, {start, weight, smooth, ridge, group = 0, iterations}) {
     const n = grid.cells.length;
     const model = ops.map((_, j) => new Float64Array(start?.[j] ?? n));
     const y = model.map(m => m.slice()), g = model.map(m => new Float64Array(n));
     const maxWeight = weight ? Math.max(...weight) : 1;
-    const lipschitz = 1 + 8 * smooth + ridge * maxWeight;
+    const plane = grid.ny && grid.nx * grid.ny;
+    const lipschitz = 1 + (plane ? 12 : 8) * smooth + ridge * maxWeight;
     const step = 1 / lipschitz, shrink = step * group;
     for (let t = 0; t < iterations; t++) {
       ops.forEach((op, j) => {
@@ -284,8 +337,11 @@ window.InversionPhysics = (() => {
           let laplacian = 0;
           if (k % grid.nx) laplacian += m[k] - m[k - 1];
           if (k % grid.nx < grid.nx - 1) laplacian += m[k] - m[k + 1];
-          if (k >= grid.nx) laplacian += m[k] - m[k - grid.nx];
-          if (k + grid.nx < n) laplacian += m[k] - m[k + grid.nx];
+          const inLayer = plane ? k % plane : k;
+          if (inLayer >= grid.nx) laplacian += m[k] - m[k - grid.nx];
+          if (inLayer + grid.nx < (plane || n)) laplacian += m[k] - m[k + grid.nx];
+          if (plane && k >= plane) laplacian += m[k] - m[k - plane];
+          if (plane && k + plane < n) laplacian += m[k] - m[k + plane];
           d[k] = m[k] - step * (d[k] + smooth * laplacian + ridge * (weight?.[k] ?? 1) * m[k]);
         }
       });
@@ -297,8 +353,16 @@ window.InversionPhysics = (() => {
           model[j][k] = next;
         }
       }
+      if (t % 12 === 11) yield t + 1;
     }
     return model;
+  }
+
+  function solve(...args) {
+    const iterator = steps(...args);
+    let result;
+    do { result = iterator.next(); } while (!result.done);
+    return result.value;
   }
 
   function extract(model, grid, points, field, phase) {
@@ -346,9 +410,41 @@ window.InversionPhysics = (() => {
         group: strength * .7 * max, iterations: 550});
       channels.forEach((f, j) => {results[f].joint = extract(ops[j].physical(model[j]), grid, points, f, phase);});
     }
-    return {grid, results, stationCount: sample.length};
+    if(channels.length===2 && data.linkRatio && window.LinkedProfile){
+      await pause('正在联合拟合两场的同源物性…');
+      const fine=gridFor(data,depth,72,24);
+      const tied=window.LinkedProfile.linked(sample,fine,phase,data.linkRatio,strength,{lambda:.25*(1+(data.syntheticNoise||0))});
+      for(const f of channels){
+        const solution=sample===points?tied[f]:extract(tied[f].model,fine,points,f,phase);
+        results[f].linked={...solution,grid:fine};
+      }
+    }
+    let boundary=null,boundaryIssue='';
+    if(channels.length===2 && window.BoundaryProfile){
+      try{
+        boundary=await window.BoundaryProfile.solve(points,depth,strength,pause);
+        for(const f of channels)results[f].boundary=boundary[f];
+      }catch(e){
+        if(cancelled())throw e;
+        boundaryIssue=e.message;
+      }
+    }
+    let focused=null;
+    if(boundary&&window.FocusedProfile){
+      try{
+        focused=await window.FocusedProfile.solve(points,depth,strength,pause,boundary.seed);
+        for(const f of channels){
+          results[f].intact=focused.intact[f];
+          results[f].focused=focused[f];
+        }
+      }catch(e){
+        if(cancelled())throw e;
+        boundaryIssue='聚焦解未采用 · '+e.message;
+      }
+    }
+    return {grid,results,stationCount:sample.length,boundary,boundaryIssue,focused};
   }
 
-  return {rms, clamp, example, fromPoints, parseCSV, calibration, lookup, quadraticProfile, autoPick,
+  return {rms, clamp, operator, steps, gridFor, response, example, projectField, fromPoints, parseCSV, calibration, lookup, quadraticProfile, autoPick,
     sampleAt, tangentResult, invert};
 })();

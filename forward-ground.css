@@ -1,0 +1,72 @@
+#groundEditor{
+  width:min(940px,96vw);max-width:96vw;max-height:94dvh;
+  padding:0;overflow:hidden;border:1px solid #c9d8e2;border-radius:13px;
+  color:#193249;background:white;color-scheme:light;box-shadow:0 20px 70px #112c4850;
+  font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;
+}
+#groundEditor[open]{display:flex;flex-direction:column}
+#groundEditor::backdrop{background:#122b4480}
+#groundEditor [hidden]{display:none!important}
+#groundEditor :is(h2,p){margin:0;letter-spacing:0}
+#groundEditor h2{font-size:19px;font-weight:650}
+#groundEditor :is(input,button,select){border:1px solid #ccdae4;border-radius:6px;color:inherit;background:white;font:inherit;padding:6px 10px;min-width:0}
+#groundEditor :is(button,select){cursor:pointer}
+#groundEditor button:disabled{opacity:.42;cursor:default}
+#groundEditor button:enabled:hover{background:#e8f7f5;border-color:#79b9bd;color:#006c71}
+#groundEditor :focus-visible{outline:2px solid #007e80;outline-offset:1px}
+#groundEditor input[type=number]{width:89px;padding:5px 7px}
+#groundEditor input[type=checkbox]{accent-color:#007e80}
+#groundEditor label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#groundEditor :is(.ge-head,.ge-files,.ge-modes,.ge-row,.ge-row>div,.ge-summary,.ge-legend){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#groundEditor .ge-head{justify-content:space-between;border-bottom:1px solid #dfe7ee;padding:13px 22px}
+#groundEditor .ge-head div{min-width:0;flex:1}
+#groundEditor #geFileName{color:#607689;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#groundEditor #geClose{border:none;font-size:23px;padding:0 9px}
+#groundEditor .ge-scroll{padding:14px 22px;overflow:auto;overscroll-behavior:contain}
+#groundEditor .ge-files span,#groundEditor #geHint,#groundEditor #geStatus{color:#586e82;font-size:12px}
+#groundEditor .ge-files span{margin-left:auto}
+#groundEditor .ge-modes{margin:14px 0}
+#groundEditor .ge-modes button{display:flex;flex:1;align-items:center;gap:12px;text-align:left;padding:10px 16px;font-weight:650;font-size:14px}
+#groundEditor .ge-modes button[aria-pressed=true]{color:#006e72;border-color:#00878a;background:#e8f7f6;box-shadow:inset 0 0 0 1px #00878a}
+#groundEditor .ge-modes small{display:block;color:#546e84;font-size:12px;font-weight:400}
+#groundEditor svg{width:38px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;flex:none}
+#groundEditor svg circle{fill:currentColor}
+#groundEditor #geReset{margin-left:auto;color:#007679;border:0}
+#groundEditor .ge-plot{background:#f9fcff;border:1px solid #d8e4ed;border-radius:9px;margin:12px 0 7px}
+#groundEditor .ge-summary{justify-content:space-between;padding:10px 15px 3px}
+#groundEditor #geCoverage{color:#576c7f;font-size:12px}
+#groundEditor canvas{display:block;background:transparent;width:100%;height:clamp(165px,26dvh,290px);touch-action:none;cursor:crosshair}
+#groundEditor .ge-plot .ge-legend{color:#23568a;font-size:12px;padding:4px 15px 10px;gap:18px}
+#groundEditor .ge-legend span:nth-child(2){color:#007968}
+#groundEditor .ge-legend span:nth-child(3){color:#995612}
+#groundEditor #geCursor{color:#536c83}
+#groundEditor .ge-legend b{margin-left:auto;color:#006a68}
+#groundEditor .ge-legend b.ge-warning{color:#ae450e}
+#groundEditor .ge-edit{margin:11px 0}
+#groundEditor #geNode{margin-left:auto}
+#groundEditor .ge-flags{border-top:1px solid #e4ecf1;padding-top:10px;gap:16px}
+#groundEditor #geError{padding:9px 12px;color:#913718;background:#fff0e6;border-radius:5px;margin-top:8px}
+#groundEditor .ge-foot{justify-content:flex-end;box-shadow:0 -1px 0 #dce5ed;padding:13px 22px;flex-shrink:0}
+#groundEditor #geStatus{margin-right:auto;min-width:0;flex:1}
+#groundEditor #geApply,#jointStudio #jsGround{background:#007e80;color:white;border:1px solid #007e80;font-weight:600}
+#groundEditor #geApply:hover,#jointStudio #jsGround:hover{background:#006469;color:white}
+#jointStudio #jsGround{width:100%;margin-top:10px}
+#jointStudio #jsCoverage{display:flex;flex-wrap:wrap;justify-content:space-between;color:#546a7d;font-size:12px;margin:7px 0 12px;gap:4px}
+#jsCoverage .js-rail{width:100%;height:5px;position:relative;background:#eddcc2;border-radius:4px}
+#jsCoverage .js-rail i{position:absolute;height:100%;border-radius:4px;background:#008381}
+#jointStudio #jsFocus{color:#007676;padding:0 3px;font-size:12px}
+#jointStudio #jsSurvey{overflow-wrap:anywhere;margin:0;font-size:13px}
+#jointStudio #jsSurvey small{font-weight:400;color:#5a7185;display:block;margin-top:3px}
+@media(max-width:670px){
+  #groundEditor .ge-scroll{padding:10px 12px}
+  #groundEditor .ge-head,#groundEditor .ge-foot{padding:10px 12px}
+  #groundEditor .ge-files span,#groundEditor #geCursor,#groundEditor .ge-modes small{display:none}
+  #groundEditor .ge-modes button{padding:9px 1px;flex-direction:column;gap:5px;font-size:13px}
+  #groundEditor .ge-modes svg{width:31px}
+  #groundEditor .ge-plot .ge-legend{gap:7px}
+  #groundEditor #geNode{margin-left:0}
+  #groundEditor .ge-flags{gap:6px}
+  #groundEditor :is(input,button,select){font-size:12px;padding:6px}
+  #groundEditor #geReset{margin-left:0}
+  #groundEditor .ge-head h2{font-size:16px}
+}

@@ -37,7 +37,11 @@ window.mountJointStudio = function(api) {
     <div class="js-body">
       <aside class="js-left">
         <div class="js-block"><h3>${icon('map')}测线与模型</h3>
-        <div id="jsSurvey"></div><select id="jsPreset" aria-label="载入示例"></select></div>
+        <div id="jsSurvey"></div>
+        <div id="jsCoverage"><div class="js-rail"><i></i></div><span id="jsSpan"></span>
+          <button id="jsFocus">聚焦测段</button></div>
+        <select id="jsPreset" aria-label="载入示例"></select>
+        ${btn('Ground','map','导入测点并调整地面','测点与地面')}</div>
         <div class="js-block"><h3>${icon('layers')}地质体 <small id="jsCount"></small>${btn('Add','plus','添加地质体','添加')}</h3>
         <div class="js-columns">名称 <span>Δρ / g·cm⁻³</span></div><div id="jsList"></div>
         <div class="js-row">${btn('Copy','copy','复制所选体','复制') }${btn('Remove','trash','删除所选体','删除')}</div></div>
@@ -49,7 +53,8 @@ window.mountJointStudio = function(api) {
         ${btn('Clear'+k,'close','移除参考数据')}<small id="jsError${k}"></small></div>`).join('')}
         </div><button id="jsResidual" hidden>查看残差（正演 − 参考）</button>
         ${btn('Table','table','查看测点表','测点数据表') }
-        ${btn('Invert','wave','将本次正演结果传至反演页','转入反演')}</div>
+        <div class="js-row">${btn('Continue','line','将本次正演结果传至数据处理','数据处理')}
+        ${btn('Invert','wave','将本次正演结果传至反演页','转入反演')}</div></div>
         <a class="js-return" href="${home}">${icon('back')}返回实验室</a>
       </aside>
       <section class="js-center">
@@ -109,7 +114,7 @@ window.mountJointStudio = function(api) {
     toastTimer=setTimeout(()=>el('Toast').hidden=true,3200);
   }
   const source=id=>$(id)||document.querySelector(`[data-profile-dat="${id}"]`);
-  for(const [key,id] of Object.entries({Open:'fwImport',Save:'fwSave',Undo:'fwUndo',Redo:'fwRedo',Copy:'fwDuplicate',Remove:'fwDelete',Invert:'fwInvertProfile',Run:'fwCalculate'})){
+  for(const [key,id] of Object.entries({Open:'fwImport',Save:'fwSave',Undo:'fwUndo',Redo:'fwRedo',Copy:'fwDuplicate',Remove:'fwDelete',Continue:'fwContinue',Invert:'fwInvertProfile',Run:'fwCalculate'})){
     el(key).onclick=()=>$(id).click();
   }
   el('Preset').innerHTML=$('fwPreset').innerHTML;
@@ -142,6 +147,8 @@ window.mountJointStudio = function(api) {
   };
   el('Image').onclick=()=>plot.export();
   el('Fit').onclick=()=>plot.reset();
+  el('Focus').onclick=()=>{root.dataset.drawer='';plot.focusSurvey();};
+  el('Ground').onclick=()=>{root.dataset.drawer='';api.groundEditor.open();};
   el('Plus').onclick=()=>plot.zoom(1.35);
   el('Minus').onclick=()=>plot.zoom(1/1.35);
   el('Mode').onchange=render;
@@ -297,7 +304,17 @@ window.mountJointStudio = function(api) {
     const s=api.model(),sel=api.selected(),body=s.bodies[sel],f=s.field||P.defaultField;
     const stations=P.profileStations(s),ready=!$('fwCSV').disabled&&!!api.result();
     const result=ready?api.result():null;
-    el('Survey').textContent=s.terrain?.name||s.stations?.name||'水平测线';
+    const [x0,x1]=window.ForwardTerrain.surveySpan(stations.map(p=>[p.x,p.z]));
+    const range=P.sectionRange(s),left=Math.min(x0,range.x0),right=Math.max(x1,range.x1);
+    const start=(x0-left)/(right-left)*100,percent=(x1-x0)/(right-left)*100;
+    const rail=el('Coverage').querySelector('i');
+    rail.style.left=(s.displayWest?100-start-percent:start)+'%';rail.style.width=percent+'%';
+    el('Focus').hidden=percent>=99.999||!percent;
+    el('Span').textContent='测段覆盖 '+fmt(percent,1)+'%';
+    el('Survey').textContent=s.stationName||s.terrain?.name||(s.stations?'自定义测点':'水平测线');
+    const info=document.createElement('small');
+    info.textContent=(s.terrain?.mode?s.terrain.name:s.terrain?'地形剖面':'水平地面')+' · '+fmt(x0,3)+' ～ '+fmt(x1,3)+' m';
+    el('Survey').append(info);
     el('Count').textContent=s.bodies.filter(b=>b.enabled).length+' / '+s.bodies.length;
     el('List').replaceChildren(...s.bodies.map((b,i)=>{
       const row=document.createElement('div'),rho=fmt(b.rho-s.background);
@@ -340,7 +357,7 @@ window.mountJointStudio = function(api) {
     el('Method').textContent=$('fwMethodNote').textContent;
     el('Auto').checked=$('fwAuto').checked;
     el('Table').disabled=el('Image').disabled=!ready;
-    for(const id of ['Undo','Redo','Invert'])el(id).disabled=$('fw'+(id==='Invert'?'InvertProfile':id)).disabled;
+    for(const id of ['Undo','Redo','Invert','Continue'])el(id).disabled=$('fw'+(id==='Invert'?'InvertProfile':id)).disabled;
     root.querySelectorAll('[data-source]').forEach(b=>b.disabled=source(b.dataset.source).disabled);
     const loaded=comparisons(stations,result);
     const base=plot.update(s,result,sel,el('Mode').value,refs,residual);
@@ -374,5 +391,5 @@ window.mountJointStudio = function(api) {
     if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('fwSave').click();}
   });
   status();
-  return {render};
+  return {render,resetView:plot.reset};
 };

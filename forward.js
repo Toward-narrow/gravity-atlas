@@ -43,8 +43,8 @@ section.innerHTML=`
 <div id="fwBodyForm"><div class="fw-fields"><label class="fw-full">名称<input id="fwName" maxlength="80"></label><label>绝对密度 / g·cm⁻³<input id="fwRho" type="number" min="0" max="10" step="0.05"></label><label>背景密度 / g·cm⁻³<input id="fwBackground" type="number" min="0" max="10" step="0.05"></label><div class="fw-full fw-density" id="fwContrast"></div><label>中心 x / m<input id="fwX" type="number" step="10"></label><label>中心深度 z / m<input id="fwZ" type="number" step="10"></label><label>东西全长 / m<input id="fwSx" type="number" min="1" step="10"></label><label>垂向全长 / m<input id="fwSz" type="number" min="1" step="10"></label><label class="fw-3d">中心 y / m<input id="fwY" type="number" step="10"></label><label class="fw-3d">走向全长 / m<input id="fwSy" type="number" min="1" step="10"></label><label class="fw-3d fw-full">水平走向角 / °<input id="fwYaw" type="number" min="-360" max="360" step="5"></label></div><div class="fw-actions"><button id="fwApply" class="fw-primary">应用参数</button><button id="fwDuplicate">复制</button><button id="fwDelete">删除</button><button id="fwBodyUp" title="在地质体列表中上移一位">上移</button><button id="fwBodyDown" title="在地质体列表中下移一位">下移</button></div><details class="fw-vertices"><summary>精确编辑多边形顶点</summary><p>每行 x,z（米），按边界顺序。拖动白点修改，双击边增加顶点，右击白点删除。</p><textarea id="fwVertices" rows="6" aria-label="多边形顶点"></textarea><button id="fwApplyVertices">应用顶点坐标</button></details></div>
 <p id="fwNotice" class="fw-notice" role="status">选择异常体，或在剖面中画一个。</p>
 <details class="fw-settings" open><summary>空间与观测设置</summary><div class="fw-fields"><label class="fw-2d">左边界 x / m<input id="fwLeftX" type="number" step="any"></label><label>水平宽度 / m<input id="fwWidth" type="number" min="100" max="20000" step="100"></label><label><span id="fwDepthLabel">深度范围 / m</span><input id="fwDepth" type="number" min="100" max="20000" step="100"></label><label class="fw-3d">南北范围 / m<input id="fwNorth" type="number" min="100" max="20000" step="100"></label><label><span id="fwHeightLabel">观测离地高度 / m</span><input id="fwHeight" type="number" min="0" step="10"></label><label class="fw-full fw-2d">二维正演方法<select id="fwMethod"><option value="standard">标准二维 · 无限走向</option><option value="legacy">原 MATLAB 兼容 · 单位厚度</option></select></label><label class="fw-2d fw-full">标准二维的重叠处理<select id="fwOverlap"><option value="add">物性差线性叠加</option><option value="replace">后列地质体覆盖前列地质体</option></select></label><label class="fw-2d fw-full">兼容模式单元大小<select id="fwCell"><option value="10">10 × 10 m（原程序）</option><option value="20">20 × 20 m</option><option value="40">40 × 40 m</option></select></label><label class="fw-3d">曲面/拉伸体离散<select id="fwResolution"><option value="6">快速 · 6 格/轴</option><option value="10">平衡 · 10 格/轴</option><option value="16">精细 · 16 格/轴</option><option value="24">高精度 · 24 格/轴</option></select></label><label class="fw-3d">平面观测网格<select id="fwGrid"><option value="21">21 × 21</option><option value="29">29 × 29</option><option value="41">41 × 41</option><option value="61">61 × 61</option><option value="101">101 × 101</option></select></label><label>相对噪声 / %<input id="fwNoise" type="number" min="0" max="50" step="0.1"></label><label>噪声种子<input id="fwSeed" type="number" min="0" max="1000000000" step="1"></label></div><button id="fwApplySettings">应用观测设置</button></details><details class="fw-settings fw-2d" id="fwTerrainSettings"><summary>地层构造与联动导入</summary>
-<div class="fw-actions fw-terrain-actions"><button id="fwTopoImport">联动导入地表与测点</button><input id="fwTopoFile" type="file" accept=".dat,.txt,.csv,text/plain,text/csv" hidden></div>
-<label class="fw-option"><input id="fwKeepBodies" type="checkbox">导入时保留当前地质体</label>
+<div class="fw-actions fw-terrain-actions"><button id="fwTopoImport">导入地表与测点并预览</button><input id="fwTopoFile" type="file" accept=".dat,.txt,.csv,text/plain,text/csv" hidden></div>
+<label class="fw-option"><input id="fwKeepBodies" type="checkbox" checked>导入时保留当前地质体</label>
 <p id="fwTerrainInfo" class="fw-hint" role="status">第 1 列 x，第 2 列 z，均为米，z 向下为正。导入后逐点计算。</p>
 <div class="fw-layer-form">
 <h3>倾斜地层</h3><label class="fw-option"><input id="fwPreviewLayers" type="checkbox" checked>在剖面中预览层界</label><p class="fw-hint" id="fwLayerPreviewStatus"></p>
@@ -87,8 +87,8 @@ section.innerHTML=`
 <small id="fwEditorDensityHelp" role="status">正值为高密度，负值为低密度。</small>
 </div><canvas id="fwEditor" tabindex="0" aria-label="模型剖面：拖动顶点或内部编辑，点击绘制，回车闭合，Escape取消"></canvas><p class="fw-hint"><span class="fw-source-hint">拖动轮廓手柄改变形状或尺寸 · 拖动内部移动 · 双击边加点 · Shift拖动平移</span><br><span class="fw-3d">三维草图为旋转前局部形状；走向和厚度在左侧设置。</span><span id="fwSectionObs" hidden>绿线为地表，点为观测站。z 向下，地表高程 h = −z。</span></p><div class="fw-colorbar fw-3d"><span>低密度</span><i></i><span>高密度</span><span id="fwDensityScale"></span></div></article></div>
 <div class="panel fw-run"><div><b id="fwStatus" role="status">准备计算</b><p id="fwMethodNote"></p></div><button id="fwCalculate" class="fw-primary">重磁正演 ↻</button><label><input id="fwAuto" type="checkbox" checked>自动更新</label><progress id="fwProgress" max="1" value="0" hidden></progress></div>
-<div class="fw-output"><article class="panel fw-map fw-3d" id="fwMapCard"><div class="fw-title"><h2>平面异常</h2><div class="fw-segment"><button data-fw-field="g" aria-pressed="true">重力 g_z</button><button data-fw-field="dt" aria-pressed="false">磁法 ΔT</button><button data-fw-field="rtp" aria-pressed="false">化极 RTP</button></div><button data-fw-fullscreen="fwMapCard">⛶</button></div><div class="fw-view-tools"><label>场图样式<select id="fwMapStyle"><option value="heat">填色 + 等值线</option><option value="contour">等值线</option><option value="surface">三维曲面</option></select></label><button id="fwFitMap">复位</button><button id="fwMapZoomIn" aria-label="放大场图">＋</button><button id="fwMapZoomOut" aria-label="缩小场图">−</button><label><input id="fwStations" type="checkbox">观测网格</label></div><canvas id="fwMap" tabindex="0" aria-label="重磁异常平面图，悬停读数，点击设置剖面，滚轮缩放，Shift拖动平移"></canvas><p class="fw-hint" id="fwMapReadout">悬停读取异常 · 点击设置测线 · 拖动红色端点 · 滚轮缩放 · Shift拖动平移</p></article>
-<article class="panel fw-curve" id="fwCurveCard"><div class="fw-title"><h2>重磁剖面对比</h2><button class="fw-2d" id="fwPairPNG">↓ 双列图 PNG</button><button data-fw-fullscreen="fwCurveCard">⛶</button></div><div class="fw-view-tools"><label><input id="fwContributions" type="checkbox" checked>分体曲线</label><label class="fw-2d">横轴<select id="fwCurveAxis"><option value="x">水平 x</option><option value="west">水平 x（从大到小）</option><option value="d">测线累计距离</option><option value="i">站号</option></select></label><button id="fwFitCurve">适应曲线</button><button id="fwCurveZoomIn" aria-label="放大曲线">＋</button><button id="fwCurveZoomOut" aria-label="缩小曲线">−</button><button id="fwInvertProfile" disabled title="使用原始磁异常 ΔT 进行反演，剖面至少需要 9 个测点">重磁剖面反演 ↗</button></div>
+<div class="fw-output"><article class="panel fw-map fw-3d" id="fwMapCard"><div class="fw-title"><h2>平面异常</h2><div class="fw-segment"><button data-fw-field="g" aria-pressed="true">重力 g_z</button><button data-fw-field="dt" aria-pressed="false">磁法 ΔT</button><button data-fw-field="rtp" aria-pressed="false">化极 RTP</button></div><button data-fw-fullscreen="fwMapCard">⛶</button></div><div class="fw-view-tools"><label>场图样式<select id="fwMapStyle"><option value="heat">填色 + 等值线</option><option value="contour">等值线</option><option value="surface">三维曲面</option></select></label><button id="fwContinueMap" disabled>数据处理 ↗</button><button id="fwInvertMap" class="fw-primary" disabled>三维反演 ↗</button><button id="fwFitMap">复位</button><button id="fwMapZoomIn" aria-label="放大场图">＋</button><button id="fwMapZoomOut" aria-label="缩小场图">−</button><label><input id="fwStations" type="checkbox">观测网格</label></div><canvas id="fwMap" tabindex="0" aria-label="重磁异常平面图，悬停读数，点击设置剖面，滚轮缩放，Shift拖动平移"></canvas><p class="fw-hint" id="fwMapReadout">悬停读取异常 · 点击设置测线 · 拖动红色端点 · 滚轮缩放 · Shift拖动平移</p></article>
+<article class="panel fw-curve" id="fwCurveCard"><div class="fw-title"><h2>重磁剖面对比</h2><button class="fw-2d" id="fwPairPNG">↓ 双列图 PNG</button><button data-fw-fullscreen="fwCurveCard">⛶</button></div><div class="fw-view-tools"><label><input id="fwContributions" type="checkbox" checked>分体曲线</label><label class="fw-2d">横轴<select id="fwCurveAxis"><option value="x">水平 x</option><option value="west">水平 x（从大到小）</option><option value="d">测线累计距离</option><option value="i">站号</option></select></label><button id="fwFitCurve">适应曲线</button><button id="fwCurveZoomIn" aria-label="放大曲线">＋</button><button id="fwCurveZoomOut" aria-label="缩小曲线">−</button><button id="fwContinue" disabled>数据处理 ↗</button><button id="fwInvertProfile" disabled title="使用原始磁异常 ΔT 进行反演，剖面至少需要 9 个测点">重磁剖面反演 ↗</button></div>
 <div class="fw-view-tools fw-pole-tools">
   <div class="fw-segment" role="group" aria-label="磁法剖面显示">
     <button data-mag-mode="dt" aria-pressed="true">原始 ΔT</button>
@@ -120,7 +120,16 @@ section.innerHTML=`
 <div class="panel fw-export"><div class="fw-title"><h2>模型与结果导出</h2><span id="fwStats" class="fw-tag">—</span></div><div class="fw-actions"><button id="fwPNG" class="fw-primary">↓ 重磁组合图 PNG</button><button id="fwScenePNG" class="fw-3d">↓ 当前三维视图</button><button data-profile-dat="g" disabled>↓ 重力 grav.dat</button><button data-profile-dat="dt" disabled>↓ 磁法 mag.dat</button><button id="fwCSV">↓ 剖面 CSV</button><button id="fwMapCSV" class="fw-3d">↓ 平面网格 CSV</button><button id="fwMatlab">↓ 重力 MATLAB 脚本</button></div><p class="fw-hint">DAT 按测点原顺序导出三列，依次为 x（m）、z（m，向下为正）和曲线上的合成异常。重力单位为 mGal，磁法单位为 nT。文件无表头，列间用制表符分隔。</p><p class="fw-hint" id="fwExportNote">自动保存在本浏览器，也可用 JSON 迁移；CSV 同时含 g_z（mGal）、ΔT（nT）、无噪声结果与分体贡献。组合图包含两条剖面和当前场图。</p></div>
 <details class="panel fw-explain"><summary>计算方法、原程序对应关系与操作帮助</summary><p>x 向东、y 向北、z 为向下的坐标。平面测线 z = −离地高度；导入测点时用各点 z，再减去设定的离地高度。输入绝对密度（g/cm³），计算 Δρ = (ρ − ρ背景) × 1000 kg/m³，输出向下 g_z（mGal）。正密度差在上方产生正异常。</p><p><b>磁法正演</b>　Δχ = χ体 − χ背景（SI），只计算均匀主场下的感应磁化，忽略剩磁和退磁。ΔT 为异常磁场沿主场方向的投影（nT）。D 从正北向东为正，I 向下为正。模型化极在原测点以相同场强、垂直磁化和垂直投影重新正演，不对实测数据做频域滤波。两组结果使用同一相对噪声。二维沿南北无限延伸，正北水平磁化不产生外部异常。三维用球体偶极子或棱柱解析核。兼容模式按单位走向厚度的点偶极子求和。地形引力单独加入重力通道。二维测点恰在磁性边界时，磁场向上偏移 1 mm 取样，尖角附近请设实际观测高度。 参见 <a href="https://www.fatiando.org/harmonica/latest/api/generated/harmonica.total_field_anomaly.html" target="_blank" rel="noreferrer">Harmonica 总场投影</a> 与 <a href="https://www.fatiando.org/choclo/latest/api/generated/choclo.prism.magnetic_field.html" target="_blank" rel="noreferrer">Choclo 棱柱磁场</a>。</p><p><b>原 MATLAB 兼容：</b>复现 Potential_Field_2D_three_bodies/forward_1_3.m 的点核 GΔρ(z−zobs)/r³·dx·dz，G=6.67×10⁻¹¹，默认 10 m 网格，重叠单元由列表后面的体覆盖。这是单位走向厚度近似，与无限走向二维幅值不同。二维下载入“原 MATLAB 三异常体”恢复相同背景、41 个测点和零噪声。</p><p><b>标准二维：</b>多边形边界积分，y 无限延伸；圆、椭圆用 64 边形近似。<b>三维：</b>长方体八角点解析式、球体解析式；椭球、直立柱体、多边形拉伸体按精度离散为解析棱柱。提高精度比较结果可评估几何离散误差。走向角绕局部 x 中心和 y 中心旋转，三维各体密度差线性叠加，重叠区相加。</p><p>噪声沿用原程序的相对均匀扰动 g×[1+U(−p,p)/100]，固定种子可复现。平面、剖面使用各自的噪声样本，分体贡献无噪声。模型变更后标记旧结果并暂停结果导出。文件模式若禁止 Worker，自动采用分段计算。</p><p>模型编辑：拖动白色顶点或内部；双击边插点，右击顶点删点。绘制时单击加点、回车完成、Escape取消。Ctrl+Z 撤销、Ctrl+Shift+Z 重做。三维方向键旋转、+ / − 缩放。曲线拖动平移、滚轮缩放、悬停读数。各图支持全屏。</p><p>参考：<a href="https://www.fatiando.org/choclo/latest/api/generated/choclo.prism.gravity_u.html" target="_blank" rel="noreferrer">Choclo / Nagy 棱柱解析核</a> · <a href="https://legacy.fatiando.org/api/gravmag.talwani.html" target="_blank" rel="noreferrer">Talwani 二维多边形</a>。下载脚本提供 MATLAB rotate3d、数据光标和模型色标预览。</p></details>`;
 (document.querySelector('main')||document.body).append(section);
+const groundEditor=window.mountGroundEditor({
+  getModel:()=>state,commit,resetView:()=>{
+    sectionView=null;cursorIndex=null;curveView=null;
+    $('fwSnap').checked=false;
+    jointStudio?.resetView();
+    render();
+  }
+});
 const sectionTools=window.mountForwardSection(section,{
+  groundEditor,
   getModel:()=>state,commit,redraw:drawEditor,plot:()=>editPlot,editPoint,
   resetView:()=>{sectionView=null;cursorIndex=null;},
   stopDrawing:()=>{if(drawing)toggleDraw(false);}
@@ -168,7 +177,7 @@ function invalidate(){revision++;if(worker){worker.terminate();worker=null;}clea
 const datButtons=section.querySelectorAll('[data-profile-dat]');
 function resultStale(){
   const stale=!result||JSON.stringify(result.settings)!==JSON.stringify(state);
-  for(const id of ['fwPNG','fwPairPNG','fwCSV','fwMapCSV','fwMatlab'])$(id).disabled=stale;
+  for(const id of ['fwPNG','fwPairPNG','fwCSV','fwMapCSV','fwMatlab','fwContinue','fwContinueMap','fwInvertMap'])$(id).disabled=stale;
   for(const button of datButtons)button.disabled=stale;
   $('fwInvertProfile').disabled=stale||result.profile.length<9||result.profile.length>2001;}
 const editorDensityHint='正值为高密度，负值为低密度。';
@@ -331,7 +340,7 @@ $('fwBodyDown').disabled=selected<0||selected>=state.bodies.length-1;
 $('fwSectionObs').hidden=!hasSurvey;
 if(hasTerrain){
   const points=state.terrain.points,z=points.map(p=>p[1]);
-  $('fwTerrainInfo').textContent=state.terrain.name+' · '+points.length+' 点 · 地表高程 '+(-Math.max(...z)).toFixed(3)+' 至 '+(-Math.min(...z)).toFixed(3)+' m';
+  $('fwTerrainInfo').textContent=state.terrain.name+' · '+points.length+' 个地表节点 · 地表高程 '+(-Math.max(...z)).toFixed(3)+' 至 '+(-Math.min(...z)).toFixed(3)+' m';
 }else $('fwTerrainInfo').textContent='第 1 列 x，第 2 列 z，均为米，z 向下为正。导入后逐点计算。';
 syncContactForm(range);
 const windowKey=range.x0+'-'+range.x1;
@@ -396,6 +405,11 @@ function readSettingsModel(){
   if(n.dimension===2){
     n.domain.xMin=num('fwLeftX');
     const limit=P.sectionRange(n);
+    if(n.terrain?.mode&&n.stations&&(n.domain.xMin!==state.domain.xMin||n.domain.width!==state.domain.width)){
+      const plan=T.planGround(state);
+      plan.left=limit.x0;plan.right=limit.x1;
+      n.terrain.points=T.groundLine(n.stations,plan);
+    }
     if(!n.terrain&&!n.stations&&[n.profile.x1,n.profile.x2].some(x=>x<limit.x0||x>limit.x1)){
       n.stations=P.profileStations(state).map(({x,z})=>[x,z+state.obsHeight]);
     }
@@ -556,6 +570,13 @@ function drawTerrain(a) {
     sectionLine(a,[[points[0][0],z],[points.at(-1)[0],z]],'#b57012',1.5,[6,4]);
   }
   sectionLine(a,[left,...points,right],'#3c5343');
+  if(state.stations&&!draft){
+    const [lo,hi]=T.surveySpan(state.stations);
+    for(const [x0,x1] of [[range.x0,lo],[hi,range.x1]])if(x1>x0){
+      const segment=[[x0,P.groundAt(points,x0)],...points.filter(([x])=>x>x0&&x<x1),[x1,P.groundAt(points,x1)]];
+      sectionLine(a,segment,'#ba7221',2,[5,3]);
+    }
+  }
 }
 
 function bodyPath(c,parts,X,Y){
@@ -1292,9 +1313,14 @@ $('fwTopoFile').onchange=async()=>{
   if(!file)return;
   try {
     if(file.size>2e6)throw Error('测点文件不能超过 2 MB。');
-    const points=T.parsePoints(await file.text());
-    const model=T.modelFromPoints(points,file.name.slice(0,150),$('fwKeepBodies').checked?state:null);
-    if(commit(model,'已导入 '+points.length+' 个实际测点。'))$('fwSnap').checked=false;
+    const points=T.parsePoints(await file.text(),false);
+    const model=$('fwKeepBodies').checked?state:P.example(2);
+    if(model!==state){
+      model.bodies=[];
+      const [x0,x1]=T.surveySpan(points);
+      model.domain.xMin=x0;model.domain.width=Math.max(1,x1-x0);
+    }
+    groundEditor.open({points,fileName:file.name.slice(0,150),model});
   } catch(e) {notify('测线导入失败：'+e.message);}
   finally {input.value='';}
 };
@@ -1392,16 +1418,21 @@ for(const button of datButtons){
   };
 }
 function csv(points){const escape=v=>'"'+String(v).replaceAll('"','""')+'"',s=result.settings,meta='# '+result.method+'; '+fieldText(s)+(s.linear?'; rho=a*kappa+b; a='+s.linear.a+'; b='+s.linear.b+'; kappa0_SI='+P.backgroundKappa(s)+'; rho0_g_cm3='+s.background:'')+'; delta_chi_SI='+s.bodies.map(P.susceptibility).join('|')+'; density=g/cm3; output=mGal,nT; z=depth-positive-down; noise_percent='+s.noise+'; seed='+s.seed+(s.reliefDatum===undefined?'':'; relief_datum_z_m='+s.reliefDatum+'; background_g_cm3='+s.background);return '\uFEFF'+meta+'\n'+['x_m','y_m','z_m','distance_m','gz_mGal','clean_gz_mGal',...s.bodies.map(b=>b.name+'_mGal'),...(s.reliefDatum===undefined?[]:['geology_mGal','terrain_mGal']),...(s.terrain||s.stations?['station_elevation_m','surface_z_m']:[]),'dt_nT','clean_dt_nT',...s.bodies.map(b=>b.name+'_nT'),'rtp_nT','clean_rtp_nT',...s.bodies.map(b=>b.name+'_rtp_nT')].map(escape).join(',')+'\n'+points.map(p=>[p.x,p.y,p.z,p.d??'',p.g,p.clean,...p.by,...(p.terrainGz===undefined?[]:[p.geology,p.terrainGz]),...(s.terrain||s.stations?[-p.z,s.terrain?P.groundAt(s.terrain.points,p.x):0]:[]),p.dt,p.cleanDt,...p.magBy,p.rtp,p.cleanRtp,...p.rtpBy].join(',')).join('\n');}
+$('fwContinueMap').onclick=$('fwContinue').onclick=async()=>{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  if($('fwContinue').disabled)return;
+  location.hash='continuation='+(result.map.length?mapField:$('jsMode')?.value==='rtp'?'rtp':'g');
+};
 $('fwInvertProfile').onclick=()=>{
   const rows=result.profile.map(p=>[p.d,p.z,p.g-(p.terrainGz??0),p.geology??p.clean,p.dt,p.cleanDt]);
   const transfer={rows,model:result.settings};
-  if(document.getElementById('inversionLab')){
-    window.history.pushState({forwardProfile:transfer},'','#inversion=forward');
-    window.dispatchEvent(new Event('hashchange'));
-    window.scrollTo(0,0);
-  }else{
-    location.href='index.html#inversion='+encodeURIComponent(JSON.stringify(transfer));
-  }
+  LabShell.sendInversion(transfer);
+};
+$('fwInvertMap').onclick=()=>{
+  if(!result?.map.length||$('fwInvertMap').disabled)return;
+  const {nx,field=P.defaultField}=result.settings;
+  const points=result.map.map(({x,y,z,g,dt,rtp})=>({x,y,z,g,dt,rtp}));
+  LabShell.sendInversion({volume:true,nx,points,field,model:result.settings,key:mapField,source:'三维正演 · 含所设噪声'});
 };
 $('fwCSV').onclick=()=>result&&download(csv(result.profile),'gravity-magnetic-profile.csv','text/csv;charset=utf-8');$('fwMapCSV').onclick=()=>result&&download(csv(result.map),'gravity-magnetic-grid.csv','text/csv;charset=utf-8');
 function png(canvas,name){canvas.toBlob(blob=>blob&&download(blob,name,'image/png'));}
@@ -1546,7 +1577,7 @@ for(const id of ['fwContacts','fwContactBeds','fwHorizonText','fwHorizonBeds','f
 const backgroundSlider=window.ForwardRange.attach('fwBackground',()=>[0,10,.05],()=>previewForm(()=>({...copy(state),background:num('fwBackground')})));
 function syncMainSliders(){[...magneticRanges,...bodyRanges,...settingsRanges,...profileRanges,...layerRanges,contrastSlider,backgroundSlider].forEach(control=>control.sync());syncBedSliders();}
 
-if(window.LabShell)LabShell.bind('forward',{enter:render,resize:render});
+if(window.LabShell)LabShell.bind('forward',{enter:render,resize:render,leave:groundEditor.close});
 else window.addEventListener('resize',render);
 try{const saved=localStorage.getItem('gravity-forward-v1');if(saved){const n=JSON.parse(saved);P.validate(n);state=n;}else{state=T.example('board');$('fwSnap').checked=false;}}catch{}
 try{for(const [dimension,model] of JSON.parse(localStorage.getItem('gravity-forward-dimensions')||'[]')){P.validate(model);if(dimension===model.dimension)parked.set(dimension,model);}}catch{}
@@ -1563,7 +1594,7 @@ if(topoCase==='board'&&experiment.get('linear')==='1'){
   $('fwLinear').open=true;
 }
 jointStudio=window.mountJointStudio?.({model:()=>state,result:()=>result,selected:()=>selected,
-  select:i=>{selected=i;sync();render();},commit,render,download});
+  select:i=>{selected=i;sync();render();},groundEditor,commit,render,download});
 sync();render();calculate();
 if(topoCase==='board'&&location.hash==='#fwCurveCard')requestAnimationFrame(showResults);
 return {getState:()=>copy(state),getResult:()=>result,getSceneInfo:()=>({origin:sceneOrigin(),frame:lastSceneCamera?.frame,vectors:lastSceneCamera?.vectors,view:{...view},focused:sceneFocus}),render,calculate,load:n=>commit(copy(n)),select:i=>{selected=i;sync();render();}};

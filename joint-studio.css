@@ -56,7 +56,7 @@ body.js-active>header,body.js-active>main {display:none!important}
 .js-item.muted button:last-child {opacity:.5}
 .js-row {gap:8px;margin-top:11px;justify-content:space-between}
 #jointStudio .js-row button,#jointStudio #jsTable,#jointStudio #jsInvert {background:white;border:1px solid var(--line);flex:1;font-size:12px}
-#jointStudio :is(#jsTable,#jsInvert,#jsRun){width:100%;margin-top:9px}
+#jointStudio :is(#jsTable,#jsRun){width:100%;margin-top:9px}
 #jointStudio .js-return {margin:12px;color:var(--quiet)}
 #jsInfo,#jsMethod,#jsDensity,#jsEmpty,.js-auto {color:var(--quiet);font-size:12px;line-height:1.8}
 #jsInfo b {float:right;font-weight:500;color:var(--ink)}

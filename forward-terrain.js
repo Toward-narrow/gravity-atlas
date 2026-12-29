@@ -42,6 +42,71 @@
     return physics.validate(model);
   }
 
+  // Survey coordinates keep acquisition order. Only the ground line is sorted by x.
+  function surveySpan(stations){
+    const xs=stations.map(p=>p[0]);
+    return [Math.min(...xs),Math.max(...xs)];
+  }
+  function baseStations(model){
+    return model.stations||model.terrain?.points||physics.profileStations(model).map(p=>[p.x,0]);
+  }
+  function trackLine(stations,offset){
+    const line=[];
+    for(const [x,z] of stations.slice().sort((a,b)=>a[0]-b[0])){
+      const v=z+offset;
+      if(x===line.at(-1)?.[0]){
+        if(v!==line.at(-1)[1])throw Error('同一 x 有不同测点高度，建议选择水平地面或独立地形。');
+      }else line.push([x,v]);
+    }
+    if(line.length<2)throw Error('贴合测点至少需要两个不同的 x。');
+    return line;
+  }
+  function fillEnds(line,left,right){
+    const result=line.slice();
+    if(left<line[0][0])result.unshift([left,line[0][1]]);
+    if(right>line.at(-1)[0])result.push([right,line.at(-1)[1]]);
+    return result;
+  }
+  function groundLine(stations,options){
+    const {mode,left,right}=options;
+    if(!(right-left>=1&&right-left<=20000))throw Error('剖面宽度须在 1～20000 m 之间。');
+    const [a,b]=surveySpan(stations);
+    if(a<left-1e-8||b>right+1e-8)throw Error('剖面左右界需要包含全部测点。');
+    let line;
+    if(mode==='flat'){
+      line=[[left,options.level],[right,options.level]];
+    }else if(mode==='follow'){
+      const fixed=trackLine(stations,options.offset);
+      const extras=options.extra.filter(([x])=>x>=left&&x<=right&&(x<a||x>b));
+      line=fillEnds(fixed.concat(extras).sort((a,b)=>a[0]-b[0]),left,right);
+    }else{
+      const p=options.custom;
+      physics.validateTerrain(p);
+      line=groundSamples({terrain:{points:p}},left,right);
+    }
+    return physics.validateTerrain(line);
+  }
+  function planGround(model){
+    const stations=baseStations(model),[a,b]=surveySpan(stations);
+    const range=physics.sectionRange(model),left=Math.min(a,range.x0),right=Math.max(b,range.x1);
+    const custom=model.terrain?.points||[[left,0],[right,0]];
+    const mode=model.terrain?.mode||(!model.terrain?'flat':!model.stations?'follow':'custom');
+    return {mode,left,right,custom:physics.clone(custom),level:mode==='flat'?custom[0][1]:0,
+      offset:model.terrain?.offset??0,
+      extra:mode==='follow'?custom.filter(([x])=>x<a||x>b).map(p=>p.slice()):[]};
+  }
+  function setGround(model,stations,plan){
+    const points=groundLine(stations,plan);
+    const name={flat:'水平地面',follow:'贴合测点',custom:'独立地形'}[plan.mode];
+    model.stations=physics.clone(stations);
+    model.terrain={name,points:physics.clone(points),mode:plan.mode};
+    if(plan.mode==='follow')model.terrain.offset=plan.offset;
+    model.domain.xMin=plan.left;
+    model.domain.width=plan.right-plan.left;
+    model.domain.depth=Math.max(model.domain.depth,Math.max(...points.map(p=>p[1]))+1);
+    return model;
+  }
+
   function groundSamples(s, a, b) {
     if (!s.terrain) return [[a,0],[b,0]];
     const points=s.terrain.points;
@@ -217,5 +282,5 @@
     return physics.validate(s);
   }
 
-  return {parsePoints,modelFromPoints,makeLayers,makeContactLayers,horizonLayers,example};
+  return {surveySpan,baseStations,fillEnds,groundLine,planGround,setGround,parsePoints,modelFromPoints,makeLayers,makeContactLayers,horizonLayers,example};
 });
